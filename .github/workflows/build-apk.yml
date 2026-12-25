@@ -35,9 +35,9 @@ jobs:
           if [ ! -d "dist" ] && [ -d "build" ]; then
             WEB_DIR="build"
           fi
-          rm -f capacitor.config.json capacitor.config.ts
+          rm -f capacitor.config.json capacitor.config.ts capacitor.config.js
+          echo "{\"appId\":\"com.dbfl.fnaf\",\"appName\":\"Five Nights At DBFL\",\"webDir\":\"$WEB_DIR\"}" > capacitor.config.json
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
-          npx cap init "Five Nights At DBFL" "com.dbfl.fnaf" --web-dir="$WEB_DIR"
           npx cap add android
           npx cap sync android
 
