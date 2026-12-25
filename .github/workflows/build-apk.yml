@@ -24,6 +24,26 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Resim klasorunu ve isimlerini duzelt
+        run: |
+          mkdir -p public
+          if [ -d "Public" ]; then cp -r Public/* public/ 2>/dev/null || true; fi
+          if [ -d "PUBLIC" ]; then cp -r PUBLIC/* public/ 2>/dev/null || true; fi
+          python3 -c '
+          import os
+          tr_map = str.maketrans("ŞşĞğİıÇçÖöÜü ", "ssggiiccoouu_")
+          for f in os.listdir("public"):
+              p = os.path.join("public", f)
+              if not os.path.isfile(p):
+                  continue
+              nf = f.translate(tr_map).lower()
+              if nf.endswith(".jpeg"):
+                  nf = nf[:-5] + ".jpg"
+              if nf != f:
+                  os.rename(p, os.path.join("public", nf))
+          print("PAKETLENEN RESIMLER:", sorted(os.listdir("public")))
+          '
+
       - name: Paketleri yukle ve oyunu derle
         run: |
           npm install --legacy-peer-deps
@@ -35,6 +55,7 @@ jobs:
           if [ ! -d "dist" ] && [ -d "build" ]; then
             WEB_DIR="build"
           fi
+          cp -rf public/* "$WEB_DIR/" 2>/dev/null || true
           rm -f capacitor.config.json capacitor.config.ts capacitor.config.js
           echo "{\"appId\":\"com.dbfl.fnaf\",\"appName\":\"Five Nights At DBFL\",\"webDir\":\"$WEB_DIR\"}" > capacitor.config.json
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
