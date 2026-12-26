@@ -7,9 +7,10 @@ export type FallbackKind =
   | 'ayak_ucu'
   | 'sag_yan'
   | 'afsin_yemekhane'
-  | 'afsin_koridor'
+  | 'afsin_koridor_sag'
   | 'afsin_kapi'
   | 'afsin_sag'
+  | 'afsin_yukari'
   | 'afsin_on';
 
 const failedUrls = new Set<string>();
@@ -288,7 +289,12 @@ function AfsinSilhouetteFallback({
   kind: FallbackKind;
   className: string;
 }) {
-  const isLeaningRight = kind === 'afsin_sag' || kind === 'afsin_koridor';
+  const isLeaningRight = kind === 'afsin_sag' || kind === 'afsin_koridor_sag' || kind === 'afsin_kapi';
+  const isUpsideDown = kind === 'afsin_yukari';
+
+  const transformParts: string[] = [];
+  if (isLeaningRight) transformParts.push('scaleX(-1)');
+  if (isUpsideDown) transformParts.push('rotate(180deg)');
 
   return (
     <svg
@@ -296,7 +302,7 @@ function AfsinSilhouetteFallback({
       className={className}
       aria-hidden="true"
       style={{
-        transform: isLeaningRight ? 'scaleX(-1)' : undefined,
+        transform: transformParts.length > 0 ? transformParts.join(' ') : undefined,
       }}
     >
       <defs>

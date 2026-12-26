@@ -10,16 +10,18 @@ export type Difficulty = 'kolay' | 'normal' | 'kabus';
 
 export type BedAngle = 'ayak_ucu' | 'sag_yan';
 
-export type CameraId = 'CAM1' | 'CAM2' | 'CAM3' | 'CAM4';
+export type CameraId = 'CAM1' | 'CAM2' | 'CAM3';
+
+export type AttackRoute = 'door' | 'right' | 'vent';
 
 export type AfsinLocation =
   | 'CAFETERIA'
-  | 'CORRIDOR_TOP'
+  | 'CORRIDOR_PEEK'
   | 'CORRIDOR_SPRINT'
   | 'DOOR_ATTACK'
   | 'RIGHT_ATTACK'
   | 'VENT_WARNING'
-  | 'VENT_INSIDE';
+  | 'VENT_HANGING';
 
 export type DeathReason =
   | 'door'
@@ -35,6 +37,7 @@ export type AudioEventType =
   | 'cam_open'
   | 'cam_close'
   | 'cam_switch'
+  | 'cam_flicker'
   | 'battery_dead'
   | 'footstep_heavy'
   | 'footstep_sprint'
@@ -64,13 +67,17 @@ export interface AfsinState {
   stateTime: number;
   /** Duration until next transition or attack completion (seconds) */
   stateDuration: number;
-  /** Normalized approach/progress [0..1] used for scaling and creeping animations */
+  /** Normalized approach/progress [0..1] */
   approachProgress: number;
-  /** Whether current door attack came from a CAM 3 sprint */
+  /** Whether current door attack came from a CAM 2 sprint */
   fromSprint: boolean;
-  /** How long Afşin has been pacing inside the room while player hides under blanket */
+  /** Last attack route chosen from CAM 2 (for anti-repeat balancing) */
+  lastAttackRoute: AttackRoute | null;
+  /** Number of consecutive times lastAttackRoute was selected */
+  consecutiveRouteCount: number;
+  /** How long player has stayed under blanket while Afşin hangs from vent */
   ventHideProgress: number;
-  /** Time player spent exposed during VENT_INSIDE */
+  /** Time player spent exposed while Afşin hangs upside down from vent */
   ventExposedTime: number;
   /** Internal timer for periodic footsteps/clanks */
   stepSoundTimer: number;
@@ -90,8 +97,8 @@ export interface GameState {
   flashCooldown: number;
   /** Visual white flash burst intensity [0..1] */
   flashIntensity: number;
-  /** Brief static burst when opening or switching cameras [0..1] */
-  camStaticIntensity: number;
+  /** Remaining camera static flicker timer [0..0.35] */
+  camStaticTimer: number;
   /** Whether player is currently holding YORGANI ÇEK */
   isUnderBlanket: boolean;
   /** Breath oxygen [0..100] */
@@ -108,7 +115,7 @@ export interface GameState {
   deathReason: DeathReason | null;
   /** Number of times player repelled or evaded Afşin this night */
   repelCount: number;
-  /** Afşin AI state */
+  /** Afşin single authoritative AI state */
   afsin: AfsinState;
 }
 

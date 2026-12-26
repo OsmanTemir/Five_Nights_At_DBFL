@@ -186,6 +186,9 @@ class HorrorSoundEngine {
       case 'cam_switch':
         this.playCamStatic(ctx, 0.18, 2100);
         break;
+      case 'cam_flicker':
+        this.playCamStatic(ctx, 0.3, 1850);
+        break;
       case 'battery_dead':
         this.playBatteryDead(ctx);
         break;
@@ -441,12 +444,16 @@ class HorrorSoundEngine {
   }
 
   private playDepart(ctx: AudioContext): void {
-    // 3 receding footsteps so player clearly hears Afşin leave the room
-    const steps = [0, 260, 540];
-    const vols = [0.65, 0.4, 0.2];
+    // Ascending metallic ceiling vent climb-up rattle + receding muffled steps
+    this.playVentClank(ctx, 0.72);
+    const steps = [150, 400, 680];
+    const vols = [0.55, 0.32, 0.15];
     steps.forEach((delay, idx) => {
       setTimeout(() => {
         if (this.ctx && !this.muted) {
+          if (idx === 0) {
+            this.playVentClank(this.ctx, 0.48);
+          }
           this.playFootstep(this.ctx, vols[idx], false);
         }
       }, delay);

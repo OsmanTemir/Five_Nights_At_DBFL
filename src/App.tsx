@@ -312,9 +312,6 @@ export default function App() {
         case 'Digit3':
           handleSelectCamera('CAM3');
           break;
-        case 'Digit4':
-          handleSelectCamera('CAM4');
-          break;
       }
     };
 
@@ -426,7 +423,7 @@ export default function App() {
         <CameraMonitor
           activeCamera={game.activeCamera}
           afsin={game.afsin}
-          camStaticIntensity={game.camStaticIntensity}
+          camStaticTimer={game.camStaticTimer}
           onSelectCamera={handleSelectCamera}
           onCloseCameras={() => handleToggleCameras(false)}
         />
@@ -452,7 +449,9 @@ export default function App() {
       {portraitOverlay}
 
       {/* Jumpscare Fullscreen Sequence */}
-      {game.phase === 'jumpscare' && <JumpscareOverlay />}
+      {game.phase === 'jumpscare' && (
+        <JumpscareOverlay deathReason={game.deathReason} />
+      )}
 
       {/* Pause Modal */}
       {game.phase === 'paused' && (

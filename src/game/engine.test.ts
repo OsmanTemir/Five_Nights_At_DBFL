@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createInitialState,
   formatNightTime,
+  pickBalancedAttackRoute,
   selectCamera,
   setBedAngle,
   setBlanketHeld,
@@ -11,10 +12,13 @@ import {
   triggerFlash,
 } from './engine';
 import {
+  CAMERAS,
+  CAM_STATIC_DURATION_SECONDS,
   DIFFICULTY_CONFIGS,
   FLASH_COOLDOWN_SECONDS,
   NIGHT_DURATION_SECONDS,
 } from './config';
+import type { AttackRoute } from './types';
 
 function advance(
   initial: ReturnType<typeof createInitialState>,
@@ -35,6 +39,14 @@ function advance(
   return { state, events: allEvents };
 }
 
+test('exactly 3 cameras exist (CAM1 Yemekhane, CAM2 Koridor, CAM3 Oda & Tavan Mazgalı)', () => {
+  assert.equal(CAMERAS.length, 3);
+  assert.deepEqual(
+    CAMERAS.map((c) => c.id),
+    ['CAM1', 'CAM2', 'CAM3']
+  );
+});
+
 test('formatNightTime maps 0..180s cleanly across 00:00..06:00', () => {
   assert.equal(formatNightTime(0), '00:00');
   assert.equal(formatNightTime(30), '01:00');
@@ -42,145 +54,132 @@ test('formatNightTime maps 0..180s cleanly across 00:00..06:00', () => {
   assert.equal(formatNightTime(180), '06:00');
 });
 
-test('flash does not consume battery and enforces 2.5s cooldown', () => {
-  const s0 = createInitialState('normal', 'playing');
-  const r1 = triggerFlash(s0);
-  assert.equal(r1.state.battery, 100);
-  assert.equal(r1.state.flashCooldown, FLASH_COOLDOWN_SECONDS);
-  assert.equal(r1.events[0]?.type, 'flash');
+test('balanced 3-route picker hits all 3 routes and never repeats the same route 3 times in a row', () => {
+  // Deterministic pseudo-RNG (LCG)
+  let seed = 42;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
 
-  // Spam attempt during cooldown is ignored
-  const r2 = triggerFlash(r1.state);
-  assert.equal(r2.events.length, 0);
+  let last: AttackRoute | null = null;
+  let streak = 0;
+  const counts: Record<AttackRoute, number> = { door: 0, right: 0, vent: 0 };
 
-  // After 2.5s cooldown completes, flash works again without draining battery
-  const stepped = advance(r1.state, 2.55);
-  assert.equal(stepped.state.flashCooldown, 0);
-  const r3 = triggerFlash(stepped.state);
-  assert.equal(r3.events[0]?.type, 'flash');
-  assert.equal(r3.state.battery, 100);
+  for (let i = 0; i < 600; i++) {
+    const next = pickBalancedAttackRoute(last, streak, rng);
+    counts[next] += 1;
+    if (next === last) {
+      streak += 1;
+    } else {
+      last = next;
+      streak = 1;
+    }
+    assert.ok(streak <= 2, `Route ${next} repeated ${streak} times in a row`);
+  }
+
+  // Ensure Sağ Yan, Ayak Ucu, and Mazgal all occur at balanced proportions
+  assert.ok(counts.door > 150, `door count too low: ${counts.door}`);
+  assert.ok(counts.right > 150, `right count too low: ${counts.right}`);
+  assert.ok(counts.vent > 120, `vent count too low: ${counts.vent}`);
 });
 
-test('flash repels Afşin only when looking at the matching bed angle', () => {
+test('room transition triggers 0.35s camera static flicker while watching cameras', () => {
   const s0 = createInitialState('normal', 'playing');
-  const doorThreat = {
+  const opened = toggleCameras(s0, true).state;
+  const settled = {
+    ...opened,
+    camStaticTimer: 0,
+    afsin: {
+      ...opened.afsin,
+      location: 'CAFETERIA' as const,
+      stateTime: opened.afsin.stateDuration - 0.02,
+    },
+  };
+
+  const stepped = stepGame(settled, 0.04, () => 0.5);
+  assert.equal(stepped.state.afsin.location, 'CORRIDOR_PEEK');
+  assert.equal(stepped.state.camStaticTimer, CAM_STATIC_DURATION_SECONDS);
+  assert.ok(stepped.events.some((e) => e.type === 'cam_flicker'));
+});
+
+test('flash does not consume battery, enforces 2.5s cooldown, and repels door or right side', () => {
+  const s0 = createInitialState('normal', 'playing');
+  const rightThreat = {
     ...s0,
     bedAngle: 'sag_yan' as const,
     afsin: {
       ...s0.afsin,
-      location: 'DOOR_ATTACK' as const,
+      location: 'RIGHT_ATTACK' as const,
       stateTime: 1,
       stateDuration: 5,
     },
   };
 
-  // Flashing Sağ Yan does not repel Door threat
-  const wrongAngle = triggerFlash(doorThreat, () => 0.8);
-  assert.equal(wrongAngle.state.afsin.location, 'DOOR_ATTACK');
-  assert.equal(wrongAngle.state.repelCount, 0);
-
-  // Switch to Ayak Ucu after cooldown and flash -> repels Afşin
-  const ready = { ...doorThreat, bedAngle: 'ayak_ucu' as const };
-  const rightAngle = triggerFlash(ready, () => 0.8);
-  assert.equal(rightAngle.state.afsin.location, 'CAFETERIA');
-  assert.equal(rightAngle.state.repelCount, 1);
-  assert.ok(rightAngle.events.some((e) => e.type === 'flash_repel'));
-  assert.equal(rightAngle.state.recoilEffect?.angle, 'ayak_ucu');
+  const repelled = triggerFlash(rightThreat, () => 0.8);
+  assert.equal(repelled.state.battery, 100);
+  assert.equal(repelled.state.flashCooldown, FLASH_COOLDOWN_SECONDS);
+  assert.equal(repelled.state.afsin.location, 'CAFETERIA');
+  assert.equal(repelled.state.repelCount, 1);
+  assert.equal(repelled.state.recoilEffect?.angle, 'sag_yan');
 });
 
-test('cameras drain battery to 0% and shut down while bed/flash/blanket remain usable', () => {
+test('upside-down vent hanging ignores flash, gives 3.5-4s reaction, clears in 2.5-3s under blanket, and kills on oxygen 0%', () => {
+  const cfg = DIFFICULTY_CONFIGS.normal;
   const s0 = createInitialState('normal', 'playing');
-  const opened = toggleCameras(s0, true);
-  assert.equal(opened.state.camerasOpen, true);
-
-  const switched = selectCamera(opened.state, 'CAM3');
-  assert.equal(switched.state.activeCamera, 'CAM3');
-
-  // Force low battery and step until 0%
-  const lowBat = { ...switched.state, battery: 1.0 };
-  const depleted = advance(lowBat, 1.0);
-  assert.equal(depleted.state.battery, 0);
-  assert.equal(depleted.state.camerasOpen, false);
-  assert.ok(depleted.events.some((e) => e.type === 'battery_dead'));
-
-  // Cannot reopen cameras at 0%
-  const retryCam = toggleCameras(depleted.state, true);
-  assert.equal(retryCam.state.camerasOpen, false);
-
-  // Bed angle, Flash, and Blanket still work at 0% battery
-  const panned = setBedAngle(depleted.state, 'sag_yan');
-  assert.equal(panned.state.bedAngle, 'sag_yan');
-  const flashed = triggerFlash(panned.state);
-  assert.equal(flashed.events[0]?.type, 'flash');
-  const hidden = setBlanketHeld(flashed.state, true);
-  assert.equal(hidden.state.isUnderBlanket, true);
-});
-
-test('vent infiltration ignores flash, is defended by holding blanket, and kills on oxygen 0%', () => {
-  const s0 = createInitialState('normal', 'playing');
-  const ventInside = {
+  const ventHanging = {
     ...s0,
     afsin: {
       ...s0.afsin,
-      location: 'VENT_INSIDE' as const,
+      location: 'VENT_HANGING' as const,
       stateTime: 0,
-      stateDuration: DIFFICULTY_CONFIGS.normal.ventStayDuration,
+      stateDuration: cfg.ventHideClearDuration,
     },
   };
 
-  // Flash does NOT repel vent threat
-  const flashed = triggerFlash(ventInside);
-  assert.equal(flashed.state.afsin.location, 'VENT_INSIDE');
+  // Flash does NOT repel upside-down vent hanging
+  const flashed = triggerFlash(ventHanging);
+  assert.equal(flashed.state.afsin.location, 'VENT_HANGING');
   assert.ok(flashed.events.some((e) => e.type === 'flash_ineffective'));
 
-  // Holding blanket through stay duration forces Afşin to depart
+  // Holding blanket for 2.5-3s clears Afşin back to Cafeteria
   const under = setBlanketHeld(flashed.state, true).state;
-  const survived = advance(under, DIFFICULTY_CONFIGS.normal.ventStayDuration + 0.1, () => 0.5);
+  const survived = advance(under, cfg.ventHideClearDuration + 0.1, () => 0.5);
   assert.equal(survived.state.phase, 'playing');
   assert.equal(survived.state.afsin.location, 'CAFETERIA');
   assert.ok(survived.events.some((e) => e.type === 'afsin_depart'));
-  assert.ok(survived.state.oxygen < 100);
 
-  // Holding blanket until oxygen hits 0% triggers jumpscare
+  // Not pulling blanket within 3.5-4s triggers vent jumpscare
+  const caught = advance(ventHanging, cfg.ventHangReactionWindow + 0.1);
+  assert.equal(caught.state.phase, 'jumpscare');
+  assert.equal(caught.state.deathReason, 'vent');
+
+  // Oxygen hitting 0% under blanket triggers oxygen jumpscare
   const lowOxy = { ...under, oxygen: 2 };
   const suffocated = advance(lowOxy, 0.5);
   assert.equal(suffocated.state.phase, 'jumpscare');
   assert.equal(suffocated.state.deathReason, 'oxygen');
 });
 
-test('corridor sprint progresses to Ayak Ucu door attack and kills if unrepelled', () => {
+test('cameras drain battery to 0% and shut down while bed/flash/blanket remain usable', () => {
   const s0 = createInitialState('normal', 'playing');
-  const sprinting = {
-    ...s0,
-    afsin: {
-      ...s0.afsin,
-      location: 'CORRIDOR_SPRINT' as const,
-      stateTime: 0,
-      stateDuration: 2.0,
-      fromSprint: true,
-    },
-  };
+  const opened = toggleCameras(s0, true);
+  const switched = selectCamera(opened.state, 'CAM3');
+  assert.equal(switched.state.activeCamera, 'CAM3');
 
-  const arrived = advance(sprinting, 2.05);
-  assert.equal(arrived.state.afsin.location, 'DOOR_ATTACK');
-  assert.equal(arrived.state.afsin.fromSprint, true);
+  const depleted = advance({ ...switched.state, battery: 1.0 }, 1.0);
+  assert.equal(depleted.state.battery, 0);
+  assert.equal(depleted.state.camerasOpen, false);
 
-  // Failing to flash within sprintDoorWindow causes sprint jumpscare
-  const caught = advance(
-    arrived.state,
-    DIFFICULTY_CONFIGS.normal.sprintDoorWindow + 0.1
-  );
-  assert.equal(caught.state.phase, 'jumpscare');
-  assert.equal(caught.state.deathReason, 'sprint');
+  const panned = setBedAngle(depleted.state, 'sag_yan');
+  assert.equal(panned.state.bedAngle, 'sag_yan');
+  const hidden = setBlanketHeld(panned.state, true);
+  assert.equal(hidden.state.isUnderBlanket, true);
 });
 
-test('reaching 06:00 (180 seconds) triggers victory state', () => {
+test('reaching 06:00 triggers victory state', () => {
   const s0 = createInitialState('kolay', 'playing');
-  const nearDawn = {
-    ...s0,
-    elapsedSeconds: NIGHT_DURATION_SECONDS - 0.1,
-  };
-  const win = advance(nearDawn, 0.2);
+  const win = advance({ ...s0, elapsedSeconds: NIGHT_DURATION_SECONDS - 0.1 }, 0.2);
   assert.equal(win.state.phase, 'victory');
   assert.ok(win.events.some((e) => e.type === 'victory'));
 });

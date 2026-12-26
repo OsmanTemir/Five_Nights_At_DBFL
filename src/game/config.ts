@@ -1,9 +1,10 @@
-import type { CameraId, Difficulty } from './types';
+import type { AttackRoute, CameraId, DeathReason, Difficulty } from './types';
 
 export const NIGHT_DURATION_SECONDS = 180; // 00:00 -> 06:00 (~3 minutes real time)
 export const FLASH_COOLDOWN_SECONDS = 2.5;
+export const CAM_STATIC_DURATION_SECONDS = 0.35;
 export const JUMPSCARE_DURATION_SECONDS = 1.15;
-export const RECOIL_DURATION_SECONDS = 0.48;
+export const RECOIL_DURATION_SECONDS = 0.45;
 
 export const ASSETS = {
   // Backgrounds (from public/)
@@ -14,9 +15,10 @@ export const ASSETS = {
   sagYan: '/sag_yan.jpg',
   // Afşin transparent PNG cutouts (from public/)
   afsinYemekhane: '/afsin_yemekhane.png',
-  afsinKoridor: '/afsin_koridor.png',
+  afsinKoridorSag: '/afsin_koridor_sag.png',
   afsinKapi: '/afsin_kapi.png',
   afsinSag: '/afsin_sag.png',
+  afsinYukari: '/afsin_yukari.png',
   afsinOn: '/afsin_on.png',
 } as const;
 
@@ -26,8 +28,6 @@ export interface CameraMeta {
   name: string;
   subtitle: string;
   backgroundSrc: string;
-  mapX: number;
-  mapY: number;
 }
 
 export const CAMERAS: CameraMeta[] = [
@@ -37,68 +37,55 @@ export const CAMERAS: CameraMeta[] = [
     name: 'Yemekhane',
     subtitle: 'Zemin Kat · Başlangıç',
     backgroundSrc: ASSETS.yemekhane,
-    mapX: 16,
-    mapY: 74,
   },
   {
     id: 'CAM2',
     shortLabel: 'CAM 2',
-    name: 'Koridor Başı',
-    subtitle: 'Yurt Katı · Merdiven Çıkışı',
+    name: 'Koridor',
+    subtitle: 'Yurt Katı · Sağ Boşluk & Depar',
     backgroundSrc: ASSETS.koridor,
-    mapX: 48,
-    mapY: 56,
   },
   {
     id: 'CAM3',
     shortLabel: 'CAM 3',
-    name: 'Koridor Depar Hattı',
-    subtitle: 'Uzun Koridor · Kapı Önü',
-    backgroundSrc: ASSETS.koridor,
-    mapX: 74,
-    mapY: 36,
-  },
-  {
-    id: 'CAM4',
-    shortLabel: 'CAM 4',
     name: 'Oda & Tavan Mazgalı',
     subtitle: 'Yurt Odası · Havalandırma',
     backgroundSrc: ASSETS.odaCam,
-    mapX: 78,
-    mapY: 76,
   },
 ];
+
+/** Balanced 3-way attack weights: 35% Ayak Ucu, 35% Sağ Yan, 30% Tavan Mazgalı */
+export const ROUTE_WEIGHTS: Record<AttackRoute, number> = {
+  door: 0.35,
+  right: 0.35,
+  vent: 0.3,
+};
 
 export interface DifficultyConfig {
   id: Difficulty;
   label: string;
   description: string;
-  /** Seconds Afşin waits at start before first move */
   openingGraceSeconds: number;
-  /** Base seconds spent in Cafeteria */
   cafeteriaMin: number;
   cafeteriaMax: number;
-  /** Base seconds spent in Corridor Top */
   corridorMin: number;
   corridorMax: number;
-  /** Probability of choosing CAM 3 Sprint from Corridor Top */
-  sprintChance: number;
-  /** Probability of choosing Ceiling Vent from Corridor Top */
-  ventChance: number;
-  /** Duration of CAM 3 Sprint run before hitting Ayak Ucu door */
+  /** Rare chance that a Door route starts with a straight center CAM 2 Sprint */
+  rareSprintOnDoorChance: number;
+  /** Duration of CAM 2 Sprint run before reaching Ayak Ucu door */
   sprintDuration: number;
-  /** Time window to flash Afşin at Ayak Ucu door (normal arrival) */
+  /** Reaction window to flash Afşin at Ayak Ucu door (normal) */
   doorWindow: number;
-  /** Time window to flash Afşin at Ayak Ucu door (after sprint) */
+  /** Reaction window to flash Afşin at Ayak Ucu door (after sprint) */
   sprintDoorWindow: number;
-  /** Time window to flash Afşin at Sağ Yan bunk */
+  /** Reaction window to flash Afşin at Sağ Yan bunk */
   rightWindow: number;
-  /** Warning clanking time in ceiling vent before dropping in */
+  /** Warning clanking duration in ceiling vent (CAM 3) before hanging down */
   ventWarningDuration: number;
-  /** Grace time to pull blanket once Afşin drops from vent */
-  ventGraceWindow: number;
-  /** How long player must stay under blanket until Afşin leaves */
-  ventStayDuration: number;
+  /** Reaction window (3.5-4.0s) once /afsin_yukari.png hangs down before jumpscare */
+  ventHangReactionWindow: number;
+  /** Time (2.5-3.0s) player must stay under blanket until Afşin climbs away */
+  ventHideClearDuration: number;
   /** Battery drain % per second while cameras are open */
   batteryDrainPerSec: number;
   /** Oxygen drain % per second under blanket */
@@ -111,21 +98,20 @@ export const DIFFICULTY_CONFIGS: Record<Difficulty, DifficultyConfig> = {
   kolay: {
     id: 'kolay',
     label: 'Kolay',
-    description: 'Daha yavaş hareket, uzun tepki süresi',
-    openingGraceSeconds: 11,
-    cafeteriaMin: 9,
-    cafeteriaMax: 14,
-    corridorMin: 7,
-    corridorMax: 11,
-    sprintChance: 0.22,
-    ventChance: 0.24,
-    sprintDuration: 4.8,
-    doorWindow: 7.2,
+    description: 'Daha yavaş hareket, rahat tepki süresi',
+    openingGraceSeconds: 10.5,
+    cafeteriaMin: 8.5,
+    cafeteriaMax: 13.0,
+    corridorMin: 6.5,
+    corridorMax: 10.0,
+    rareSprintOnDoorChance: 0.25,
+    sprintDuration: 4.5,
+    doorWindow: 6.8,
     sprintDoorWindow: 3.6,
-    rightWindow: 7.0,
-    ventWarningDuration: 4.8,
-    ventGraceWindow: 2.6,
-    ventStayDuration: 3.6,
+    rightWindow: 6.8,
+    ventWarningDuration: 4.0,
+    ventHangReactionWindow: 4.0,
+    ventHideClearDuration: 2.5,
     batteryDrainPerSec: 1.25,
     oxygenDrainPerSec: 13.5,
     oxygenRecoverPerSec: 24,
@@ -133,21 +119,20 @@ export const DIFFICULTY_CONFIGS: Record<Difficulty, DifficultyConfig> = {
   normal: {
     id: 'normal',
     label: 'Normal',
-    description: 'Dengeli DBFL gecesi, ani deparlar',
-    openingGraceSeconds: 8,
-    cafeteriaMin: 6.5,
-    cafeteriaMax: 10.5,
-    corridorMin: 5,
-    corridorMax: 8.5,
-    sprintChance: 0.28,
-    ventChance: 0.28,
-    sprintDuration: 4.1,
-    doorWindow: 5.8,
-    sprintDoorWindow: 2.9,
-    rightWindow: 5.5,
-    ventWarningDuration: 4.0,
-    ventGraceWindow: 2.1,
-    ventStayDuration: 4.2,
+    description: 'Dengeli DBFL gecesi, tüm rotalar aktif',
+    openingGraceSeconds: 7.5,
+    cafeteriaMin: 6.0,
+    cafeteriaMax: 9.5,
+    corridorMin: 4.8,
+    corridorMax: 7.8,
+    rareSprintOnDoorChance: 0.32,
+    sprintDuration: 3.9,
+    doorWindow: 5.6,
+    sprintDoorWindow: 3.0,
+    rightWindow: 5.6,
+    ventWarningDuration: 3.4,
+    ventHangReactionWindow: 3.75,
+    ventHideClearDuration: 2.75,
     batteryDrainPerSec: 1.5,
     oxygenDrainPerSec: 16.0,
     oxygenRecoverPerSec: 22,
@@ -156,20 +141,19 @@ export const DIFFICULTY_CONFIGS: Record<Difficulty, DifficultyConfig> = {
     id: 'kabus',
     label: 'Kabus',
     description: 'Acımasız Afşin, hızlı şarj ve oksijen tüketimi',
-    openingGraceSeconds: 5.5,
-    cafeteriaMin: 4.5,
-    cafeteriaMax: 7.5,
+    openingGraceSeconds: 5.0,
+    cafeteriaMin: 4.2,
+    cafeteriaMax: 7.0,
     corridorMin: 3.5,
-    corridorMax: 6.2,
-    sprintChance: 0.34,
-    ventChance: 0.32,
-    sprintDuration: 3.4,
-    doorWindow: 4.5,
-    sprintDoorWindow: 2.3,
-    rightWindow: 4.3,
-    ventWarningDuration: 3.2,
-    ventGraceWindow: 1.65,
-    ventStayDuration: 4.7,
+    corridorMax: 5.8,
+    rareSprintOnDoorChance: 0.4,
+    sprintDuration: 3.3,
+    doorWindow: 4.4,
+    sprintDoorWindow: 2.4,
+    rightWindow: 4.4,
+    ventWarningDuration: 2.8,
+    ventHangReactionWindow: 3.5,
+    ventHideClearDuration: 3.0,
     batteryDrainPerSec: 1.8,
     oxygenDrainPerSec: 18.5,
     oxygenRecoverPerSec: 20,
@@ -177,27 +161,32 @@ export const DIFFICULTY_CONFIGS: Record<Difficulty, DifficultyConfig> = {
 };
 
 export const DEATH_REASON_COPY: Record<
-  import('./types').DeathReason,
+  DeathReason,
   { title: string; detail: string }
 > = {
   door: {
     title: 'Kapıdan İçeri Sızdı',
-    detail: 'Afşin sarı kapı aralığından yaklaştı. Ayak Ucu açısında Flaş patlatarak onu geri kaçır.',
+    detail:
+      'Afşin sarı kapı aralığından uzandı. Ayak Ucu açısında Flaş patlatarak onu geri kaçır.',
   },
   right: {
     title: 'Ranzanın Yanından Yakaladı',
-    detail: 'Afşin sağ geçitten ranzana eğildi. Sağ Yan açısına dönüp Flaş patlatmalısın.',
+    detail:
+      'Afşin sağ geçitten ranzana eğildi. Sağ Yan açısına dönüp Flaş patlatmalısın.',
   },
   sprint: {
     title: 'Koridor Deparından Kaçamadın',
-    detail: 'CAM 3’te koşmaya başladığında hemen kamerayı kapatıp Ayak Ucu’na Flaş hazırla.',
+    detail:
+      'CAM 2’de koridor ortasından koşmaya başladığında hemen kamerayı kapatıp Ayak Ucu’na Flaş hazırla.',
   },
   vent: {
-    title: 'Tavan Mazgalından İndi',
-    detail: 'Metal tıkırtı ve CAM 4 mazgal uyarısı duyduğunda Flaş işe yaramaz — Yorganı Çek tuşuna basılı tut.',
+    title: 'Tavan Mazgalından Baş Aşağı Sarktı',
+    detail:
+      'Mazgal tıkırtısı ve CAM 3 uyarısı geldiğinde Flaş işe yaramaz — Yorganı Çek tuşuna basılı tut.',
   },
   oxygen: {
     title: 'Yorgan Altında Nefesin Tükendi',
-    detail: 'Oksijen bittiği için nefes almaya çalıştın ve Afşin yerini buldu. Sadece mazgal tehlikesinde saklan.',
+    detail:
+      'Oksijen bittiği için nefes almaya çalıştın ve Afşin tependen saldırdı. Sadece mazgal tehlikesinde saklan.',
   },
 };

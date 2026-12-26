@@ -1,12 +1,15 @@
 import {
+  CAM_STATIC_DURATION_SECONDS,
   DIFFICULTY_CONFIGS,
   FLASH_COOLDOWN_SECONDS,
   JUMPSCARE_DURATION_SECONDS,
   NIGHT_DURATION_SECONDS,
   RECOIL_DURATION_SECONDS,
+  ROUTE_WEIGHTS,
 } from './config';
 import type {
   AfsinLocation,
+  AttackRoute,
   AudioEvent,
   BedAngle,
   CameraId,
@@ -20,6 +23,32 @@ export type RngFn = () => number;
 
 function randRange(min: number, max: number, rng: RngFn): number {
   return min + (max - min) * rng();
+}
+
+/**
+ * Picks among the 3 balanced attack routes (35% door, 35% right, 30% vent)
+ * while strictly prohibiting the same route more than 2 times in a row.
+ */
+export function pickBalancedAttackRoute(
+  lastRoute: AttackRoute | null,
+  consecutiveCount: number,
+  rng: RngFn = Math.random
+): AttackRoute {
+  const routes: AttackRoute[] = ['door', 'right', 'vent'];
+  const eligible =
+    lastRoute !== null && consecutiveCount >= 2
+      ? routes.filter((r) => r !== lastRoute)
+      : routes;
+
+  const totalWeight = eligible.reduce((sum, r) => sum + ROUTE_WEIGHTS[r], 0);
+  let roll = rng() * totalWeight;
+  for (const r of eligible) {
+    roll -= ROUTE_WEIGHTS[r];
+    if (roll <= 0) {
+      return r;
+    }
+  }
+  return eligible[eligible.length - 1];
 }
 
 export function formatNightTime(elapsedSeconds: number): string {
@@ -45,7 +74,7 @@ export function createInitialState(
     battery: 100,
     flashCooldown: 0,
     flashIntensity: 0,
-    camStaticIntensity: 0,
+    camStaticTimer: 0,
     isUnderBlanket: false,
     oxygen: 100,
     flashWarningTimer: 0,
@@ -58,8 +87,10 @@ export function createInitialState(
       location: 'CAFETERIA',
       stateTime: 0,
       stateDuration: cfg.openingGraceSeconds,
-      approachProgress: 0.15,
+      approachProgress: 0.2,
       fromSprint: false,
+      lastAttackRoute: null,
+      consecutiveRouteCount: 0,
       ventHideProgress: 0,
       ventExposedTime: 0,
       stepSoundTimer: 0,
@@ -81,6 +112,16 @@ function triggerJumpscare(
     jumpscareTimer: JUMPSCARE_DURATION_SECONDS,
     deathReason: reason,
   };
+}
+
+function triggerCameraFlickerIfWatching(
+  state: GameState,
+  events: AudioEvent[]
+): void {
+  state.camStaticTimer = CAM_STATIC_DURATION_SECONDS;
+  if (state.camerasOpen) {
+    events.push({ type: 'cam_flicker', intensity: 0.7 });
+  }
 }
 
 export function setBedAngle(state: GameState, angle: BedAngle): StepResult {
@@ -112,7 +153,7 @@ export function toggleCameras(state: GameState, forceOpen?: boolean): StepResult
       state: {
         ...state,
         camerasOpen: true,
-        camStaticIntensity: 1,
+        camStaticTimer: CAM_STATIC_DURATION_SECONDS,
       },
       events: [{ type: 'cam_open' }],
     };
@@ -121,7 +162,7 @@ export function toggleCameras(state: GameState, forceOpen?: boolean): StepResult
     state: {
       ...state,
       camerasOpen: false,
-      camStaticIntensity: 0,
+      camStaticTimer: 0,
     },
     events: [{ type: 'cam_close' }],
   };
@@ -138,7 +179,7 @@ export function selectCamera(state: GameState, camId: CameraId): StepResult {
     state: {
       ...state,
       activeCamera: camId,
-      camStaticIntensity: 0.9,
+      camStaticTimer: CAM_STATIC_DURATION_SECONDS,
     },
     events: [{ type: 'cam_switch' }],
   };
@@ -157,7 +198,7 @@ export function setBlanketHeld(state: GameState, held: boolean): StepResult {
         ...state,
         isUnderBlanket: true,
         camerasOpen: false,
-        camStaticIntensity: 0,
+        camStaticTimer: 0,
       },
       events: [{ type: 'blanket_pull' }],
     };
@@ -188,7 +229,6 @@ export function triggerFlash(
   const cfg = DIFFICULTY_CONFIGS[state.difficulty];
   let nextState: GameState = {
     ...state,
-    // Flash explicitly does NOT drain battery
     flashCooldown: FLASH_COOLDOWN_SECONDS,
     flashIntensity: 1,
   };
@@ -200,10 +240,10 @@ export function triggerFlash(
   if (hitDoor || hitRight) {
     events.push({ type: 'flash_repel' });
     const returnToCorridor = rng() < 0.35;
-    const nextLoc: AfsinLocation = returnToCorridor ? 'CORRIDOR_TOP' : 'CAFETERIA';
+    const nextLoc: AfsinLocation = returnToCorridor ? 'CORRIDOR_PEEK' : 'CAFETERIA';
     const tensionScale = Math.max(
-      0.72,
-      1 - (state.elapsedSeconds / NIGHT_DURATION_SECONDS) * 0.25
+      0.74,
+      1 - (state.elapsedSeconds / NIGHT_DURATION_SECONDS) * 0.24
     );
     const nextDuration = returnToCorridor
       ? randRange(cfg.corridorMin, cfg.corridorMax, rng) * tensionScale
@@ -211,6 +251,7 @@ export function triggerFlash(
 
     nextState = {
       ...nextState,
+      camStaticTimer: CAM_STATIC_DURATION_SECONDS,
       repelCount: state.repelCount + 1,
       recoilEffect: {
         angle: state.bedAngle,
@@ -218,17 +259,19 @@ export function triggerFlash(
         duration: RECOIL_DURATION_SECONDS,
       },
       afsin: {
+        ...state.afsin,
         location: nextLoc,
         stateTime: 0,
         stateDuration: nextDuration,
-        approachProgress: 0.1,
+        approachProgress: 0.15,
         fromSprint: false,
         ventHideProgress: 0,
         ventExposedTime: 0,
         stepSoundTimer: 0,
       },
     };
-  } else if (location === 'VENT_INSIDE' || location === 'VENT_WARNING') {
+  } else if (location === 'VENT_HANGING' || location === 'VENT_WARNING') {
+    // Flash explicitly does NOT work on ceiling vent hanging threat
     events.push({ type: 'flash_ineffective' });
     nextState = {
       ...nextState,
@@ -273,9 +316,9 @@ export function stepGame(
   }
 
   const cfg = DIFFICULTY_CONFIGS[prevState.difficulty];
-  let state: GameState = { ...prevState, afsin: { ...prevState.afsin } };
+  const state: GameState = { ...prevState, afsin: { ...prevState.afsin } };
 
-  // 1. Advance night clock -> Check 06:00 victory
+  // 1. Night clock -> 06:00 victory
   state.elapsedSeconds = Math.min(NIGHT_DURATION_SECONDS, state.elapsedSeconds + dt);
   if (state.elapsedSeconds >= NIGHT_DURATION_SECONDS) {
     events.push({ type: 'victory' });
@@ -290,10 +333,10 @@ export function stepGame(
     };
   }
 
-  // 2. Cooldowns & visual decay timers
+  // 2. Cooldowns & timers
   state.flashCooldown = Math.max(0, state.flashCooldown - dt);
   state.flashIntensity = Math.max(0, state.flashIntensity - dt * 2.1);
-  state.camStaticIntensity = Math.max(0, state.camStaticIntensity - dt * 3.4);
+  state.camStaticTimer = Math.max(0, state.camStaticTimer - dt);
   state.flashWarningTimer = Math.max(0, state.flashWarningTimer - dt);
 
   if (state.recoilEffect) {
@@ -308,12 +351,12 @@ export function stepGame(
     state.battery = nextBattery;
     if (nextBattery <= 0) {
       state.camerasOpen = false;
-      state.camStaticIntensity = 0;
+      state.camStaticTimer = 0;
       events.push({ type: 'battery_dead' });
     }
   }
 
-  // 4. Blanket Oxygen drain / recovery & heartbeat
+  // 4. Blanket Oxygen drain / recovery
   if (state.isUnderBlanket) {
     state.oxygen = Math.max(0, state.oxygen - cfg.oxygenDrainPerSec * dt);
     if (state.oxygen <= 0) {
@@ -326,38 +369,38 @@ export function stepGame(
     state.oxygen = Math.min(100, state.oxygen + cfg.oxygenRecoverPerSec * dt);
   }
 
-  // Heartbeat pacing under blanket or immediate room threat
+  // Heartbeat pacing
   const highTension =
     state.isUnderBlanket ||
     state.afsin.location === 'DOOR_ATTACK' ||
     state.afsin.location === 'RIGHT_ATTACK' ||
-    state.afsin.location === 'VENT_INSIDE' ||
+    state.afsin.location === 'VENT_HANGING' ||
     state.afsin.location === 'CORRIDOR_SPRINT';
 
   if (highTension) {
     const beatInterval =
       state.isUnderBlanket && state.oxygen < 35
-        ? 0.52
-        : state.afsin.location === 'VENT_INSIDE' ||
+        ? 0.5
+        : state.afsin.location === 'VENT_HANGING' ||
             state.afsin.location === 'CORRIDOR_SPRINT'
-          ? 0.65
-          : 0.92;
+          ? 0.62
+          : 0.9;
     state.heartbeatTimer += dt;
     if (state.heartbeatTimer >= beatInterval) {
       state.heartbeatTimer = 0;
       events.push({
         type: 'heartbeat',
-        intensity: state.isUnderBlanket ? 0.9 : 0.55,
+        intensity: state.isUnderBlanket ? 0.92 : 0.55,
       });
     }
   } else {
     state.heartbeatTimer = 0;
   }
 
-  // 5. Afşin AI progression
+  // 5. Afşin single-state AI progression
   const tensionScale = Math.max(
-    0.72,
-    1 - (state.elapsedSeconds / NIGHT_DURATION_SECONDS) * 0.26
+    0.74,
+    1 - (state.elapsedSeconds / NIGHT_DURATION_SECONDS) * 0.24
   );
 
   const afsin = state.afsin;
@@ -367,62 +410,75 @@ export function stepGame(
     case 'CAFETERIA': {
       afsin.approachProgress = Math.min(
         1,
-        0.15 + (afsin.stateTime / Math.max(0.1, afsin.stateDuration)) * 0.85
+        0.2 + (afsin.stateTime / Math.max(0.1, afsin.stateDuration)) * 0.8
       );
       if (afsin.stateTime >= afsin.stateDuration) {
-        afsin.location = 'CORRIDOR_TOP';
+        afsin.location = 'CORRIDOR_PEEK';
         afsin.stateTime = 0;
         afsin.stateDuration =
           randRange(cfg.corridorMin, cfg.corridorMax, rng) * tensionScale;
-        afsin.approachProgress = 0.1;
+        afsin.approachProgress = 0;
         afsin.stepSoundTimer = 0;
-        events.push({ type: 'footstep_heavy', intensity: 0.4 });
+        triggerCameraFlickerIfWatching(state, events);
+        events.push({ type: 'footstep_heavy', intensity: 0.42 });
       }
       break;
     }
 
-    case 'CORRIDOR_TOP': {
-      afsin.approachProgress = Math.min(
-        1,
-        0.1 + (afsin.stateTime / Math.max(0.1, afsin.stateDuration)) * 0.9
-      );
+    case 'CORRIDOR_PEEK': {
+      // Smoothly peeks head from right wall gap over first 1.2s, then holds position
+      afsin.approachProgress = Math.min(1, afsin.stateTime / 1.2);
       if (afsin.stateTime >= afsin.stateDuration) {
-        const roll = rng();
-        if (roll < cfg.sprintChance) {
-          // Foxy-style CAM 3 sprint!
-          afsin.location = 'CORRIDOR_SPRINT';
-          afsin.stateTime = 0;
-          afsin.stateDuration = cfg.sprintDuration;
-          afsin.approachProgress = 0;
-          afsin.fromSprint = true;
-          afsin.stepSoundTimer = 0;
-          events.push({ type: 'footstep_sprint', intensity: 0.85 });
-        } else if (roll < cfg.sprintChance + cfg.ventChance) {
-          // Ceiling Vent infiltration
-          afsin.location = 'VENT_WARNING';
-          afsin.stateTime = 0;
-          afsin.stateDuration = cfg.ventWarningDuration;
-          afsin.approachProgress = 0;
-          afsin.stepSoundTimer = 0;
-          events.push({ type: 'vent_clank', intensity: 0.9 });
-        } else if (roll < cfg.sprintChance + cfg.ventChance + (1 - cfg.sprintChance - cfg.ventChance) * 0.52) {
-          // Direct Yellow Door approach (Ayak Ucu)
-          afsin.location = 'DOOR_ATTACK';
-          afsin.stateTime = 0;
-          afsin.stateDuration = cfg.doorWindow * tensionScale;
-          afsin.approachProgress = 0;
-          afsin.fromSprint = false;
-          afsin.stepSoundTimer = 0;
-          events.push({ type: 'footstep_heavy', intensity: 0.8 });
+        const chosenRoute = pickBalancedAttackRoute(
+          afsin.lastAttackRoute,
+          afsin.consecutiveRouteCount,
+          rng
+        );
+        if (chosenRoute === afsin.lastAttackRoute) {
+          afsin.consecutiveRouteCount += 1;
         } else {
-          // Right bunk passage approach (Sağ Yan)
+          afsin.lastAttackRoute = chosenRoute;
+          afsin.consecutiveRouteCount = 1;
+        }
+
+        triggerCameraFlickerIfWatching(state, events);
+
+        if (chosenRoute === 'door') {
+          // Rare chance to run straight down center of CAM 2 corridor before hitting Ayak Ucu door
+          if (rng() < cfg.rareSprintOnDoorChance) {
+            afsin.location = 'CORRIDOR_SPRINT';
+            afsin.stateTime = 0;
+            afsin.stateDuration = cfg.sprintDuration;
+            afsin.approachProgress = 0;
+            afsin.fromSprint = true;
+            afsin.stepSoundTimer = 0;
+            events.push({ type: 'footstep_sprint', intensity: 0.85 });
+          } else {
+            afsin.location = 'DOOR_ATTACK';
+            afsin.stateTime = 0;
+            afsin.stateDuration = cfg.doorWindow * tensionScale;
+            afsin.approachProgress = 0;
+            afsin.fromSprint = false;
+            afsin.stepSoundTimer = 0;
+            events.push({ type: 'footstep_heavy', intensity: 0.8 });
+          }
+        } else if (chosenRoute === 'right') {
           afsin.location = 'RIGHT_ATTACK';
           afsin.stateTime = 0;
           afsin.stateDuration = cfg.rightWindow * tensionScale;
           afsin.approachProgress = 0;
           afsin.fromSprint = false;
           afsin.stepSoundTimer = 0;
-          events.push({ type: 'footstep_heavy', intensity: 0.8 });
+          events.push({ type: 'footstep_heavy', intensity: 0.82 });
+        } else {
+          // Ceiling vent route (30%) -> CAM 3 warning then upside-down hang
+          afsin.location = 'VENT_WARNING';
+          afsin.stateTime = 0;
+          afsin.stateDuration = cfg.ventWarningDuration;
+          afsin.approachProgress = 0;
+          afsin.fromSprint = false;
+          afsin.stepSoundTimer = 0;
+          events.push({ type: 'vent_clank', intensity: 0.9 });
         }
       }
       break;
@@ -448,6 +504,7 @@ export function stepGame(
         afsin.approachProgress = 0.55;
         afsin.fromSprint = true;
         afsin.stepSoundTimer = 0;
+        triggerCameraFlickerIfWatching(state, events);
         events.push({ type: 'footstep_heavy', intensity: 1 });
       }
       break;
@@ -486,7 +543,7 @@ export function stepGame(
       afsin.stepSoundTimer += dt;
       if (afsin.stepSoundTimer >= 1.65) {
         afsin.stepSoundTimer = 0;
-        events.push({ type: 'footstep_heavy', intensity: 0.76 });
+        events.push({ type: 'footstep_heavy', intensity: 0.78 });
       }
       if (afsin.stateTime >= afsin.stateDuration) {
         return {
@@ -503,63 +560,59 @@ export function stepGame(
         afsin.stateTime / Math.max(0.1, afsin.stateDuration)
       );
       afsin.stepSoundTimer += dt;
-      if (afsin.stepSoundTimer >= 1.25) {
+      if (afsin.stepSoundTimer >= 1.15) {
         afsin.stepSoundTimer = 0;
         events.push({
           type: 'vent_clank',
-          intensity: 0.65 + afsin.approachProgress * 0.35,
+          intensity: 0.68 + afsin.approachProgress * 0.32,
         });
       }
       if (afsin.stateTime >= afsin.stateDuration) {
-        afsin.location = 'VENT_INSIDE';
+        afsin.location = 'VENT_HANGING';
         afsin.stateTime = 0;
-        afsin.stateDuration = cfg.ventStayDuration;
-        afsin.approachProgress = 0.3;
+        afsin.stateDuration = cfg.ventHideClearDuration;
+        afsin.approachProgress = 0;
         afsin.ventHideProgress = 0;
         afsin.ventExposedTime = 0;
         afsin.stepSoundTimer = 0;
+        triggerCameraFlickerIfWatching(state, events);
         events.push({ type: 'vent_enter', intensity: 1 });
       }
       break;
     }
 
-    case 'VENT_INSIDE': {
+    case 'VENT_HANGING': {
+      // Smoothly descends upside down from top edge (-100% -> -4%) over ~0.85s
+      afsin.approachProgress = Math.min(1, afsin.stateTime / 0.85);
+
       if (state.isUnderBlanket) {
         afsin.ventHideProgress += dt;
-        afsin.approachProgress = Math.min(
-          1,
-          afsin.ventHideProgress / Math.max(0.1, cfg.ventStayDuration)
-        );
         afsin.stepSoundTimer += dt;
-        if (afsin.stepSoundTimer >= 1.15) {
+        if (afsin.stepSoundTimer >= 1.05) {
           afsin.stepSoundTimer = 0;
-          events.push({ type: 'footstep_heavy', intensity: 0.9 });
+          events.push({ type: 'vent_clank', intensity: 0.65 });
         }
-        if (afsin.ventHideProgress >= cfg.ventStayDuration) {
-          // Player successfully survived the vent infiltration!
+        if (afsin.ventHideProgress >= cfg.ventHideClearDuration) {
+          // Afşin climbs back up into the ceiling vent and leaves!
           events.push({ type: 'afsin_depart' });
           state.repelCount += 1;
           afsin.location = 'CAFETERIA';
           afsin.stateTime = 0;
           afsin.stateDuration =
             randRange(cfg.cafeteriaMin, cfg.cafeteriaMax, rng) * tensionScale;
-          afsin.approachProgress = 0.1;
+          afsin.approachProgress = 0.15;
           afsin.ventHideProgress = 0;
           afsin.ventExposedTime = 0;
           afsin.stepSoundTimer = 0;
+          triggerCameraFlickerIfWatching(state, events);
         }
       } else {
-        // Player is NOT under the blanket while Afşin is inside from the vent
-        // If player already hid and lifted blanket early, punish faster
+        // Player has 3.5-4.0s to pull blanket; lifting blanket early shortens remaining grace
         const graceLimit =
-          afsin.ventHideProgress > 0.35
-            ? Math.min(0.65, cfg.ventGraceWindow * 0.35)
-            : cfg.ventGraceWindow;
+          afsin.ventHideProgress > 0.4
+            ? Math.min(0.75, cfg.ventHangReactionWindow * 0.25)
+            : cfg.ventHangReactionWindow;
         afsin.ventExposedTime += dt;
-        afsin.approachProgress = Math.min(
-          1,
-          0.35 + (afsin.ventExposedTime / Math.max(0.1, graceLimit)) * 0.65
-        );
         if (afsin.ventExposedTime >= graceLimit) {
           return {
             state: triggerJumpscare(state, 'vent', events),

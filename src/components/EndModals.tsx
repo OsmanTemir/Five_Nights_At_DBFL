@@ -4,20 +4,33 @@ import { formatNightTime } from '../game/engine';
 import type { DeathReason, Difficulty } from '../game/types';
 import { SceneImage } from './SceneImage';
 
-export function JumpscareOverlay() {
+export function JumpscareOverlay({
+  deathReason,
+}: {
+  deathReason: DeathReason | null;
+}) {
+  const isUpsideDown = deathReason === 'vent' || deathReason === 'oxygen';
+
   return (
     <div
       data-testid="jumpscare-overlay"
+      data-jumpscare-mode={isUpsideDown ? 'upside_down' : 'front'}
       className="fixed inset-0 z-[60] bg-black flex items-center justify-center overflow-hidden"
     >
       {/* Red/White Strobe Backing */}
       <div className="absolute inset-0 bg-red-950/55 animate-static-jitter" />
-      <div className="relative w-full h-full flex items-center justify-center animate-jumpscare">
+      <div
+        className={`relative w-full h-full flex justify-center ${
+          isUpsideDown
+            ? 'items-start animate-jumpscare-upside-down'
+            : 'items-center animate-jumpscare'
+        }`}
+      >
         <SceneImage
-          src={ASSETS.afsinOn}
+          src={isUpsideDown ? ASSETS.afsinYukari : ASSETS.afsinOn}
           alt="Afşin yakaladı!"
-          fallback="afsin_on"
-          className="h-[108%] w-auto max-w-none object-contain contrast-150 brightness-110 drop-shadow-[0_0_45px_rgba(220,38,38,0.8)]"
+          fallback={isUpsideDown ? 'afsin_yukari' : 'afsin_on'}
+          className="h-[104%] w-auto max-w-none object-contain contrast-150 brightness-110 drop-shadow-[0_0_45px_rgba(220,38,38,0.8)]"
         />
       </div>
       <div className="pointer-events-none absolute inset-0 crt-scanlines opacity-70" />

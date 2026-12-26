@@ -282,10 +282,10 @@ function GuideList() {
         <strong className="text-slate-100">Flaş ve Kameralar:</strong> Flaş şarj harcamaz ancak 2.5 sn dolum süresi vardır. Telefon kameraları açıkken şarj azalır; %0’da kameralar kapanır.
       </li>
       <li>
-        <strong className="text-slate-100">CAM 3 Depar:</strong> Afşin koridorda koşmaya başladığında hemen kamerayı kapatıp <strong className="text-slate-100">Ayak Ucu</strong>’na Flaş hazırla.
+        <strong className="text-slate-100">CAM 2 Koridor & Depar:</strong> Afşin sağ boşluktan baktıktan sonra depara kalkarsa hemen kamerayı kapatıp <strong className="text-slate-100">Ayak Ucu</strong>’na Flaş hazırla.
       </li>
       <li>
-        <strong className="text-slate-100">Tavan Mazgalı (CAM 4):</strong> Metal tıkırtı duyduğunda Flaş işe yaramaz. <strong className="text-sky-300">YORGANI ÇEK</strong> tuşuna basılı tut, uzaklaşma sesini bekle ve oksijenini bitirme.
+        <strong className="text-slate-100">Tavan Mazgalı (CAM 3):</strong> Metal tıkırtı gelip baş aşağı sarkınca Flaş işe yaramaz. <strong className="text-sky-300">YORGANI ÇEK</strong> tuşuna basılı tut, uzaklaşma sesini bekle.
       </li>
     </ul>
   );

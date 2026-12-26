@@ -53,19 +53,21 @@ export function BedViewport({
   const isRightRecoiling =
     recoilEffect !== null && recoilEffect.angle === 'sag_yan';
 
-  const showVentRoomThreat = afsin.location === 'VENT_INSIDE' && !isUnderBlanket;
+  // New upside-down ceiling vent hanging state — visible regardless of bed angle!
+  const showVentHanging = afsin.location === 'VENT_HANGING' && !isUnderBlanket;
 
   // AYAK UCU: Peeks inward from the RIGHT edge of the masked yellow door frame
   const doorProgress = isDoorRecoiling ? 0.85 : afsin.approachProgress;
-  const doorSlideX = 72 - doorProgress * 62; // starts tucked right (72%), creeps inward to 10%
-  const doorLeanDeg = -2 - doorProgress * 6;
-  const doorScale = 0.88 + doorProgress * 0.16;
+  const doorSlideX = 72 - doorProgress * 62;
+  const doorLeanDeg = -2 - doorProgress * 5;
 
-  // SAĞ YAN: Leans/slouches leftward strictly from the FAR RIGHT bunk edge (never over player bed)
+  // SAĞ YAN: Anchored strictly to FAR RIGHT edge (right: 0, bottom: 0, height: 75%)
   const rightProgress = isRightRecoiling ? 0.85 : afsin.approachProgress;
-  const rightSlideX = 64 - rightProgress * 54;
-  const rightLeanDeg = -4 - rightProgress * 8;
-  const rightScale = 0.9 + rightProgress * 0.14;
+  const rightSlideX = 62 - rightProgress * 54;
+  const rightLeanDeg = -3 - rightProgress * 7;
+
+  // TAVAN MAZGALI: Drops upside-down from translateY(-100%) to translateY(-4%)
+  const ventDropY = -100 + afsin.approachProgress * 96;
 
   return (
     <div
@@ -83,7 +85,7 @@ export function BedViewport({
               : 'translate3d(-50%, 0, 0)',
         }}
       >
-        {/* PANEL 1: AYAK UCU (/ayak_ucu.jpg + masked /afsin_kapi.png in door frame) */}
+        {/* PANEL 1: AYAK UCU (/ayak_ucu.jpg + masked /afsin_kapi.png in yellow door frame) */}
         <section
           aria-label="Ayak Ucu Bakış Açısı"
           className="relative w-1/2 h-full shrink-0 overflow-hidden"
@@ -100,7 +102,7 @@ export function BedViewport({
             }
           />
 
-          {/* Masked Door Frame Box: left 30%, top 33%, width 24%, height 28%, overflow: hidden */}
+          {/* Masked Yellow Door Frame Box: left 30%, top 33%, width 24%, height 28%, overflow: hidden */}
           <div
             data-testid="door-mask"
             className="pointer-events-none absolute overflow-hidden"
@@ -118,7 +120,7 @@ export function BedViewport({
                 style={{
                   transform: isDoorRecoiling
                     ? undefined
-                    : `translate3d(${doorSlideX}%, 0, 0) rotate(${doorLeanDeg}deg) scale(${doorScale})`,
+                    : `translate3d(${doorSlideX}%, 0, 0) rotate(${doorLeanDeg}deg)`,
                   transformOrigin: 'right bottom',
                   transition: 'transform 180ms ease-out',
                 }}
@@ -145,38 +147,6 @@ export function BedViewport({
               </div>
             )}
           </div>
-
-          {/* Ceiling Vent Infiltration: masked strictly at TOP ceiling edge, never on bed */}
-          {showVentRoomThreat && bedAngle === 'ayak_ucu' && (
-            <div
-              data-testid="afsin-vent-room"
-              className="pointer-events-none absolute overflow-hidden flex items-start justify-center"
-              style={{
-                left: '36%',
-                top: '0%',
-                width: '28%',
-                height: '38%',
-              }}
-            >
-              <div
-                className="w-full h-full flex items-start justify-center"
-                style={{
-                  transform: `translate3d(0, ${-42 + afsin.approachProgress * 36}%, 0) scale(${0.85 + afsin.approachProgress * 0.2})`,
-                  transition: 'transform 200ms ease-out',
-                }}
-              >
-                <SceneImage
-                  src={ASSETS.afsinOn}
-                  alt="Tavan mazgalından sarkan Afşin"
-                  fallback="afsin_on"
-                  className="max-h-full max-w-full object-contain animate-afsin-breathe opacity-90"
-                  photoFilterClass={
-                    isFlashed ? 'afsin-env-flashed' : 'afsin-env-shadow'
-                  }
-                />
-              </div>
-            </div>
-          )}
         </section>
 
         {/* PANEL 2: SAĞ YAN (/sag_yan.jpg + masked /afsin_sag.png on FAR RIGHT edge) */}
@@ -196,15 +166,15 @@ export function BedViewport({
             }
           />
 
-          {/* Masked Far-Right Bunk Edge Box: right -2%, bottom 0, height 72%, overflow: hidden */}
+          {/* Masked Far-Right Bunk Edge Box: right: 0, bottom: 0, height: 75%, overflow: hidden */}
           <div
             data-testid="right-bunk-mask"
             className="pointer-events-none absolute overflow-hidden"
             style={{
-              right: '-2%',
+              right: '0%',
               bottom: '0%',
-              height: '72%',
-              width: '34%',
+              height: '75%',
+              width: '32%',
             }}
           >
             {showRightAfsin && (
@@ -214,7 +184,7 @@ export function BedViewport({
                 style={{
                   transform: isRightRecoiling
                     ? undefined
-                    : `translate3d(${rightSlideX}%, 0, 0) rotate(${rightLeanDeg}deg) scale(${rightScale})`,
+                    : `translate3d(${rightSlideX}%, 0, 0) rotate(${rightLeanDeg}deg)`,
                   transformOrigin: 'right bottom',
                   transition: 'transform 180ms ease-out',
                 }}
@@ -241,39 +211,43 @@ export function BedViewport({
               </div>
             )}
           </div>
-
-          {showVentRoomThreat && bedAngle === 'sag_yan' && (
-            <div
-              data-testid="afsin-vent-room"
-              className="pointer-events-none absolute overflow-hidden flex items-start justify-center"
-              style={{
-                left: '36%',
-                top: '0%',
-                width: '28%',
-                height: '38%',
-              }}
-            >
-              <div
-                className="w-full h-full flex items-start justify-center"
-                style={{
-                  transform: `translate3d(0, ${-42 + afsin.approachProgress * 36}%, 0) scale(${0.85 + afsin.approachProgress * 0.2})`,
-                  transition: 'transform 200ms ease-out',
-                }}
-              >
-                <SceneImage
-                  src={ASSETS.afsinOn}
-                  alt="Tavan mazgalından sarkan Afşin"
-                  fallback="afsin_on"
-                  className="max-h-full max-w-full object-contain animate-afsin-breathe opacity-90"
-                  photoFilterClass={
-                    isFlashed ? 'afsin-env-flashed' : 'afsin-env-shadow'
-                  }
-                />
-              </div>
-            </div>
-          )}
         </section>
       </div>
+
+      {/* NEW CEILING VENT UPSIDE-DOWN HANGING (/afsin_yukari.png) — visible on ANY bed angle! */}
+      {showVentHanging && !camerasOpen && (
+        <div
+          data-testid="afsin-vent-hanging"
+          className="pointer-events-none absolute z-20 overflow-hidden"
+          style={{
+            top: '0%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            height: '58%',
+            width: '44%',
+          }}
+        >
+          <div
+            className="w-full h-full flex items-start justify-center"
+            style={{
+              transform: `translate3d(0, ${ventDropY}%, 0)`,
+              transition: 'transform 160ms ease-out',
+            }}
+          >
+            <div className="h-full flex items-start justify-center animate-afsin-hang">
+              <SceneImage
+                src={ASSETS.afsinYukari}
+                alt="Tavan mazgalından baş aşağı sarkan Afşin"
+                fallback="afsin_yukari"
+                className="h-full w-auto max-w-full object-contain object-top opacity-96"
+                photoFilterClass={
+                  isFlashed ? 'afsin-env-flashed' : 'afsin-env-shadow'
+                }
+              />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Atmospheric Scanlines + Vignette */}
       <div className="pointer-events-none absolute inset-0 crt-scanlines opacity-38" />
@@ -283,7 +257,7 @@ export function BedViewport({
       {flashIntensity > 0.01 && (
         <div
           data-testid="flash-overlay"
-          className="pointer-events-none absolute inset-0 z-20 bg-white"
+          className="pointer-events-none absolute inset-0 z-25 bg-white"
           style={{ opacity: Math.min(0.95, flashIntensity * 0.92) }}
         />
       )}
@@ -329,15 +303,15 @@ export function BedViewport({
               Yorganın Altındasın
             </p>
             <p className="mt-1 text-[clamp(11px,1.5vw,14px)] text-slate-400">
-              {afsin.location === 'VENT_INSIDE'
-                ? 'Sesini çıkarma... Ayak seslerinin uzaklaşmasını bekle.'
+              {afsin.location === 'VENT_HANGING'
+                ? 'Sesini çıkarma... Yukarı tırmanıp uzaklaşmasını bekle.'
                 : 'Nefesini tutuyorsun. Çıkmak için Yorganı Çek tuşunu bırak.'}
             </p>
           </div>
         </div>
       )}
 
-      {/* SIDE EDGE PAN BUTTONS (Compact, Semi-Transparent, Never Blocking Center) */}
+      {/* SIDE EDGE PAN BUTTONS (Compact, Semi-Transparent) */}
       {!camerasOpen && !isUnderBlanket && bedAngle === 'ayak_ucu' && (
         <button
           type="button"
