@@ -66,8 +66,8 @@ export function BedViewport({
   const rightSlideX = 62 - rightProgress * 54;
   const rightLeanDeg = -3 - rightProgress * 7;
 
-  // TAVAN MAZGALI: Drops upside-down from translateY(-100%) to translateY(-4%)
-  const ventDropY = -100 + afsin.approachProgress * 96;
+  // ÜST RANZA DIŞINDAN BAŞ AŞAĞI SARKMA: Drops from translateY(-100%) to translateY(-28%)
+  const ventDropY = -100 + afsin.approachProgress * 72;
 
   return (
     <div
@@ -147,6 +147,43 @@ export function BedViewport({
               </div>
             )}
           </div>
+
+          {/* Üst Ranza Dış Yatay Demiri Hizası (top: 25.5%, left: 45%) — Baş Aşağı Sarkan Afşin */}
+          {showVentHanging && (
+            <div
+              data-testid="afsin-vent-hanging-ayak"
+              className="pointer-events-none absolute z-10 overflow-hidden afsin-vent-hang-mask"
+              style={{
+                top: '25.5%',
+                left: '45%',
+                transform: 'translateX(-50%)',
+                width: '22%',
+                height: '38%',
+              }}
+            >
+              <div
+                className="w-full"
+                style={{
+                  transform: `translate3d(0, ${ventDropY}%, 0)`,
+                  transition: 'transform 160ms ease-out',
+                }}
+              >
+                <div className="w-full animate-afsin-hang">
+                  <SceneImage
+                    src={ASSETS.afsinYukari}
+                    alt="Üst ranzanın dışından baş aşağı sarkan Afşin"
+                    fallback="afsin_yukari"
+                    className="block w-full h-auto opacity-95"
+                    photoFilterClass={
+                      isFlashed && bedAngle === 'ayak_ucu'
+                        ? 'afsin-env-flashed'
+                        : 'afsin-env-shadow'
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* PANEL 2: SAĞ YAN (/sag_yan.jpg + masked /afsin_sag.png on FAR RIGHT edge) */}
@@ -211,43 +248,45 @@ export function BedViewport({
               </div>
             )}
           </div>
+
+          {/* Üst Ranza Dış Kenarı Hizası (top: 14%, left: 55%) — Baş Aşağı Sarkan Afşin */}
+          {showVentHanging && (
+            <div
+              data-testid="afsin-vent-hanging-sag"
+              className="pointer-events-none absolute z-10 overflow-hidden afsin-vent-hang-mask"
+              style={{
+                top: '14%',
+                left: '55%',
+                transform: 'translateX(-50%)',
+                width: '22%',
+                height: '38%',
+              }}
+            >
+              <div
+                className="w-full"
+                style={{
+                  transform: `translate3d(0, ${ventDropY}%, 0)`,
+                  transition: 'transform 160ms ease-out',
+                }}
+              >
+                <div className="w-full animate-afsin-hang">
+                  <SceneImage
+                    src={ASSETS.afsinYukari}
+                    alt="Üst ranzanın dışından baş aşağı sarkan Afşin"
+                    fallback="afsin_yukari"
+                    className="block w-full h-auto opacity-95"
+                    photoFilterClass={
+                      isFlashed && bedAngle === 'sag_yan'
+                        ? 'afsin-env-flashed'
+                        : 'afsin-env-shadow'
+                    }
+                  />
+                </div>
+              </div>
+            </div>
+          )}
         </section>
       </div>
-
-      {/* NEW CEILING VENT UPSIDE-DOWN HANGING (/afsin_yukari.png) — visible on ANY bed angle! */}
-      {showVentHanging && !camerasOpen && (
-        <div
-          data-testid="afsin-vent-hanging"
-          className="pointer-events-none absolute z-20 overflow-hidden"
-          style={{
-            top: '0%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            height: '58%',
-            width: '44%',
-          }}
-        >
-          <div
-            className="w-full h-full flex items-start justify-center"
-            style={{
-              transform: `translate3d(0, ${ventDropY}%, 0)`,
-              transition: 'transform 160ms ease-out',
-            }}
-          >
-            <div className="h-full flex items-start justify-center animate-afsin-hang">
-              <SceneImage
-                src={ASSETS.afsinYukari}
-                alt="Tavan mazgalından baş aşağı sarkan Afşin"
-                fallback="afsin_yukari"
-                className="h-full w-auto max-w-full object-contain object-top opacity-96"
-                photoFilterClass={
-                  isFlashed ? 'afsin-env-flashed' : 'afsin-env-shadow'
-                }
-              />
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Atmospheric Scanlines + Vignette */}
       <div className="pointer-events-none absolute inset-0 crt-scanlines opacity-38" />

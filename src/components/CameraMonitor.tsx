@@ -38,8 +38,8 @@ export function CameraMonitor({
   const staticRatio = Math.min(1, camStaticTimer / CAM_STATIC_DURATION_SECONDS);
   const isFlickering = staticRatio > 0.02;
 
-  // CAM 2 Phase 1: peeks head leftward from right wall edge inside masked box, then stays put
-  const cam2PeekSlideX = 68 - afsin.approachProgress * 60;
+  // CAM 2 Phase 1: peeks head leftward from far right corner (translateX 85% -> 0%), then holds
+  const cam2PeekSlideX = 85 * (1 - afsin.approachProgress);
   // CAM 2 Phase 2: straight center sprint scaling forward toward lens (no horizontal sway)
   const sprintScale = 0.28 + afsin.approachProgress * 1.12;
 
@@ -55,7 +55,7 @@ export function CameraMonitor({
           src={currentCam.backgroundSrc}
           alt={`${currentCam.shortLabel} - ${currentCam.name}`}
           fallback={CAM_FALLBACK[activeCamera]}
-          className="w-full h-full object-cover scale-[1.01]"
+          className="w-full h-full object-cover"
           photoFilterClass="horror-cam-grade"
         />
 
@@ -81,20 +81,20 @@ export function CameraMonitor({
           </div>
         )}
 
-        {/* CAM 2 PHASE 1 (SAĞ BOŞLUKTAN BAKMA): overflow: hidden box at right: 26%, top: 28%, width: 18%, height: 36% */}
+        {/* CAM 2 PHASE 1 (İLERİDE SAĞA DÖNEN BOŞLUK): exact mask box aligned to far corner beside radiator */}
         {isCam2Peek && (
           <div
             data-testid="cam-afsin-cam2-peek"
             className="pointer-events-none absolute overflow-hidden"
             style={{
-              right: '26%',
-              top: '28%',
-              width: '18%',
-              height: '36%',
+              right: '45.2%',
+              top: '22%',
+              height: '26%',
+              width: '12%',
             }}
           >
             <div
-              className="w-full h-full flex items-end justify-end"
+              className="relative w-full h-full"
               style={{
                 transform: `translate3d(${cam2PeekSlideX}%, 0, 0)`,
                 transition: 'transform 220ms ease-out',
@@ -102,10 +102,10 @@ export function CameraMonitor({
             >
               <SceneImage
                 src={ASSETS.afsinKoridorSag}
-                alt="Koridorun sağ boşluğundan kafasını çıkaran Afşin"
+                alt="Koridorun ilerisindeki sağ karanlık geçitten kafasını uzatan Afşin"
                 fallback="afsin_koridor_sag"
-                className="max-h-full max-w-full object-contain object-right-bottom animate-afsin-breathe"
-                photoFilterClass="afsin-cam-shadow"
+                className="absolute right-[-12%] top-0 h-full w-auto max-w-none animate-afsin-breathe afsin-corridor-peek-mask"
+                photoFilterClass="afsin-corridor-dim"
               />
             </div>
           </div>

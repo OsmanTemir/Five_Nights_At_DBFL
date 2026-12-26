@@ -65,6 +65,22 @@
   filter: brightness(0.68) contrast(1.34) saturate(0.45) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.9));
 }
 
+/* CAM 2 distant corner darkness match & soft bottom edge blend */
+.afsin-corridor-dim {
+  filter: brightness(0.55) contrast(1.18);
+}
+
+.afsin-corridor-peek-mask {
+  mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
+}
+
+/* Upper bunk rail soft top-edge mask for upside-down hanging */
+.afsin-vent-hang-mask {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 100%);
+}
+
 /* Scanlines & CRT Static Overlay */
 .crt-scanlines {
   background-image: repeating-linear-gradient(
