@@ -55,23 +55,25 @@ export function BedViewport({
 
   const showVentRoomThreat = afsin.location === 'VENT_INSIDE' && !isUnderBlanket;
 
-  // Dynamic creep / slide-in transforms based on approachProgress [0..1]
-  const doorProgress = isDoorRecoiling ? 0.8 : afsin.approachProgress;
-  const doorSlideX = -38 + doorProgress * 38; // slides smoothly out from yellow door crack
-  const doorScale = 0.78 + doorProgress * 0.36;
+  // AYAK UCU: Peeks inward from the RIGHT edge of the masked yellow door frame
+  const doorProgress = isDoorRecoiling ? 0.85 : afsin.approachProgress;
+  const doorSlideX = 72 - doorProgress * 62; // starts tucked right (72%), creeps inward to 10%
+  const doorLeanDeg = -2 - doorProgress * 6;
+  const doorScale = 0.88 + doorProgress * 0.16;
 
-  const rightProgress = isRightRecoiling ? 0.8 : afsin.approachProgress;
-  const rightSlideX = 40 - rightProgress * 40; // leans inward from right bunk edge
-  const rightRotate = 10 - rightProgress * 8;
-  const rightScale = 0.78 + rightProgress * 0.36;
+  // SAĞ YAN: Leans/slouches leftward strictly from the FAR RIGHT bunk edge (never over player bed)
+  const rightProgress = isRightRecoiling ? 0.85 : afsin.approachProgress;
+  const rightSlideX = 64 - rightProgress * 54;
+  const rightLeanDeg = -4 - rightProgress * 8;
+  const rightScale = 0.9 + rightProgress * 0.14;
 
   return (
     <div
       data-testid="bed-viewport"
       data-angle={bedAngle}
-      className="relative w-full h-full overflow-hidden bg-[#04060a]"
+      className="relative w-screen h-dvh overflow-hidden bg-[#04060a]"
     >
-      {/* Smooth Horizontal Head-Turn Pan Stage (200% width = Ayak Ucu | Sağ Yan) */}
+      {/* Smooth Horizontal Head-Turn Pan Stage (200vw = Ayak Ucu | Sağ Yan) */}
       <div
         className="flex w-[200%] h-full will-change-transform transition-transform duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]"
         style={{
@@ -81,7 +83,7 @@ export function BedViewport({
               : 'translate3d(-50%, 0, 0)',
         }}
       >
-        {/* PANEL 1: AYAK UCU (/ayak_ucu.jpg + /afsin_kapi.png) */}
+        {/* PANEL 1: AYAK UCU (/ayak_ucu.jpg + masked /afsin_kapi.png in door frame) */}
         <section
           aria-label="Ayak Ucu Bakış Açısı"
           className="relative w-1/2 h-full shrink-0 overflow-hidden"
@@ -98,65 +100,86 @@ export function BedViewport({
             }
           />
 
-          {/* Afşin peeking from yellow door crack */}
-          {showDoorAfsin && (
+          {/* Masked Door Frame Box: left 30%, top 33%, width 24%, height 28%, overflow: hidden */}
+          <div
+            data-testid="door-mask"
+            className="pointer-events-none absolute overflow-hidden"
+            style={{
+              left: '30%',
+              top: '33%',
+              width: '24%',
+              height: '28%',
+            }}
+          >
+            {showDoorAfsin && (
+              <div
+                data-testid="afsin-door"
+                className="w-full h-full flex items-end justify-end"
+                style={{
+                  transform: isDoorRecoiling
+                    ? undefined
+                    : `translate3d(${doorSlideX}%, 0, 0) rotate(${doorLeanDeg}deg) scale(${doorScale})`,
+                  transformOrigin: 'right bottom',
+                  transition: 'transform 180ms ease-out',
+                }}
+              >
+                <div
+                  className={`w-full h-full flex items-end justify-end ${
+                    isDoorRecoiling
+                      ? 'animate-afsin-recoil-right'
+                      : 'animate-afsin-breathe'
+                  }`}
+                >
+                  <SceneImage
+                    src={ASSETS.afsinKapi}
+                    alt="Kapı aralığından bakan Afşin"
+                    fallback="afsin_kapi"
+                    className="max-h-full max-w-full object-contain object-right-bottom opacity-95"
+                    photoFilterClass={
+                      isFlashed && bedAngle === 'ayak_ucu'
+                        ? 'afsin-env-flashed'
+                        : 'afsin-env-shadow'
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Ceiling Vent Infiltration: masked strictly at TOP ceiling edge, never on bed */}
+          {showVentRoomThreat && bedAngle === 'ayak_ucu' && (
             <div
-              data-testid="afsin-door"
-              className="pointer-events-none absolute left-[12%] sm:left-[18%] bottom-[4%] h-[76%] w-[44%] sm:w-[34%] flex items-end justify-start"
+              data-testid="afsin-vent-room"
+              className="pointer-events-none absolute overflow-hidden flex items-start justify-center"
               style={{
-                transform: isDoorRecoiling
-                  ? undefined
-                  : `translate3d(${doorSlideX}%, 0, 0) scale(${doorScale})`,
-                transformOrigin: 'left bottom',
-                transition: 'transform 180ms ease-out',
+                left: '36%',
+                top: '0%',
+                width: '28%',
+                height: '38%',
               }}
             >
               <div
-                className={`w-full h-full flex items-end ${
-                  isDoorRecoiling
-                    ? 'animate-afsin-recoil-left'
-                    : 'animate-afsin-breathe'
-                }`}
+                className="w-full h-full flex items-start justify-center"
+                style={{
+                  transform: `translate3d(0, ${-42 + afsin.approachProgress * 36}%, 0) scale(${0.85 + afsin.approachProgress * 0.2})`,
+                  transition: 'transform 200ms ease-out',
+                }}
               >
                 <SceneImage
-                  src={ASSETS.afsinKapi}
-                  alt="Kapı aralığından bakan Afşin"
-                  fallback="afsin_kapi"
-                  className="max-h-full max-w-full object-contain opacity-92"
+                  src={ASSETS.afsinOn}
+                  alt="Tavan mazgalından sarkan Afşin"
+                  fallback="afsin_on"
+                  className="max-h-full max-w-full object-contain animate-afsin-breathe opacity-90"
                   photoFilterClass={
-                    isFlashed && bedAngle === 'ayak_ucu'
-                      ? 'afsin-env-flashed'
-                      : 'afsin-env-shadow'
+                    isFlashed ? 'afsin-env-flashed' : 'afsin-env-shadow'
                   }
                 />
               </div>
             </div>
           )}
-
-          {/* In-room ceiling vent infiltration threat */}
-          {showVentRoomThreat && bedAngle === 'ayak_ucu' && (
-            <div
-              data-testid="afsin-vent-room"
-              className="pointer-events-none absolute inset-x-0 bottom-[6%] h-[78%] flex items-end justify-center"
-              style={{
-                transform: `scale(${0.82 + afsin.approachProgress * 0.42})`,
-                transition: 'transform 200ms ease-out',
-              }}
-            >
-              <SceneImage
-                src={ASSETS.afsinOn}
-                alt="Odadaki Afşin"
-                fallback="afsin_on"
-                className="max-h-full max-w-[46%] object-contain animate-afsin-breathe opacity-92"
-                photoFilterClass={
-                  isFlashed ? 'afsin-env-flashed' : 'afsin-env-shadow'
-                }
-              />
-            </div>
-          )}
         </section>
 
-        {/* PANEL 2: SAĞ YAN (/sag_yan.jpg + /afsin_sag.png) */}
+        {/* PANEL 2: SAĞ YAN (/sag_yan.jpg + masked /afsin_sag.png on FAR RIGHT edge) */}
         <section
           aria-label="Sağ Yan Bakış Açısı"
           className="relative w-1/2 h-full shrink-0 overflow-hidden"
@@ -173,66 +196,87 @@ export function BedViewport({
             }
           />
 
-          {/* Afşin leaning from right bunk edge */}
-          {showRightAfsin && (
+          {/* Masked Far-Right Bunk Edge Box: right -2%, bottom 0, height 72%, overflow: hidden */}
+          <div
+            data-testid="right-bunk-mask"
+            className="pointer-events-none absolute overflow-hidden"
+            style={{
+              right: '-2%',
+              bottom: '0%',
+              height: '72%',
+              width: '34%',
+            }}
+          >
+            {showRightAfsin && (
+              <div
+                data-testid="afsin-right"
+                className="w-full h-full flex items-end justify-end"
+                style={{
+                  transform: isRightRecoiling
+                    ? undefined
+                    : `translate3d(${rightSlideX}%, 0, 0) rotate(${rightLeanDeg}deg) scale(${rightScale})`,
+                  transformOrigin: 'right bottom',
+                  transition: 'transform 180ms ease-out',
+                }}
+              >
+                <div
+                  className={`w-full h-full flex items-end justify-end ${
+                    isRightRecoiling
+                      ? 'animate-afsin-recoil-right'
+                      : 'animate-afsin-breathe'
+                  }`}
+                >
+                  <SceneImage
+                    src={ASSETS.afsinSag}
+                    alt="Ranzanın sağ kenarından eğilen Afşin"
+                    fallback="afsin_sag"
+                    className="max-h-full max-w-full object-contain object-right-bottom opacity-95"
+                    photoFilterClass={
+                      isFlashed && bedAngle === 'sag_yan'
+                        ? 'afsin-env-flashed'
+                        : 'afsin-env-shadow'
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {showVentRoomThreat && bedAngle === 'sag_yan' && (
             <div
-              data-testid="afsin-right"
-              className="pointer-events-none absolute right-[8%] sm:right-[14%] bottom-[2%] h-[78%] w-[46%] sm:w-[36%] flex items-end justify-end"
+              data-testid="afsin-vent-room"
+              className="pointer-events-none absolute overflow-hidden flex items-start justify-center"
               style={{
-                transform: isRightRecoiling
-                  ? undefined
-                  : `translate3d(${rightSlideX}%, 0, 0) rotate(${rightRotate}deg) scale(${rightScale})`,
-                transformOrigin: 'right bottom',
-                transition: 'transform 180ms ease-out',
+                left: '36%',
+                top: '0%',
+                width: '28%',
+                height: '38%',
               }}
             >
               <div
-                className={`w-full h-full flex items-end justify-end ${
-                  isRightRecoiling
-                    ? 'animate-afsin-recoil-right'
-                    : 'animate-afsin-breathe'
-                }`}
+                className="w-full h-full flex items-start justify-center"
+                style={{
+                  transform: `translate3d(0, ${-42 + afsin.approachProgress * 36}%, 0) scale(${0.85 + afsin.approachProgress * 0.2})`,
+                  transition: 'transform 200ms ease-out',
+                }}
               >
                 <SceneImage
-                  src={ASSETS.afsinSag}
-                  alt="Ranzanın yanından eğilen Afşin"
-                  fallback="afsin_sag"
-                  className="max-h-full max-w-full object-contain opacity-92"
+                  src={ASSETS.afsinOn}
+                  alt="Tavan mazgalından sarkan Afşin"
+                  fallback="afsin_on"
+                  className="max-h-full max-w-full object-contain animate-afsin-breathe opacity-90"
                   photoFilterClass={
-                    isFlashed && bedAngle === 'sag_yan'
-                      ? 'afsin-env-flashed'
-                      : 'afsin-env-shadow'
+                    isFlashed ? 'afsin-env-flashed' : 'afsin-env-shadow'
                   }
                 />
               </div>
             </div>
           )}
-
-          {showVentRoomThreat && bedAngle === 'sag_yan' && (
-            <div
-              data-testid="afsin-vent-room"
-              className="pointer-events-none absolute inset-x-0 bottom-[6%] h-[78%] flex items-end justify-center"
-              style={{
-                transform: `scale(${0.82 + afsin.approachProgress * 0.42})`,
-                transition: 'transform 200ms ease-out',
-              }}
-            >
-              <SceneImage
-                src={ASSETS.afsinOn}
-                alt="Odadaki Afşin"
-                fallback="afsin_on"
-                className="max-h-full max-w-[46%] object-contain animate-afsin-breathe opacity-92"
-                photoFilterClass={
-                  isFlashed ? 'afsin-env-flashed' : 'afsin-env-shadow'
-                }
-              />
-            </div>
-          )}
         </section>
       </div>
 
-      {/* Atmospheric Scanlines + Subtle Grain + Vignette */}
-      <div className="pointer-events-none absolute inset-0 crt-scanlines opacity-40" />
+      {/* Atmospheric Scanlines + Vignette */}
+      <div className="pointer-events-none absolute inset-0 crt-scanlines opacity-38" />
       <div className="pointer-events-none absolute inset-0 horror-vignette" />
 
       {/* Camera Flash Blinding White Burst Overlay */}
@@ -244,12 +288,12 @@ export function BedViewport({
         />
       )}
 
-      {/* Subtle Current Angle Label (unboxed clean typographic metadata) */}
-      {!isUnderBlanket && (
-        <div className="pointer-events-none absolute top-16 sm:top-20 left-3 sm:left-5 z-20 text-xs font-mono-tech tracking-[0.2em] text-slate-300/80 uppercase">
+      {/* Subtle Angle Label strictly below slim TopHud */}
+      {!camerasOpen && !isUnderBlanket && (
+        <div className="pointer-events-none absolute top-[clamp(36px,9.5dvh,52px)] left-3 z-20 text-[clamp(9px,1.25vw,11px)] font-mono-tech tracking-[0.18em] text-slate-300/75 uppercase">
           {bedAngle === 'ayak_ucu'
-            ? 'Yatak · Ayak Ucu (Sarı Kapı)'
-            : 'Yatak · Sağ Yan (Ranza Geçidi)'}
+            ? 'Ayak Ucu · Sarı Kapı'
+            : 'Sağ Yan · Ranza Geçidi'}
         </div>
       )}
 
@@ -257,9 +301,9 @@ export function BedViewport({
       {flashWarningTimer > 0 && !isUnderBlanket && (
         <div
           role="alert"
-          className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 z-30 bg-red-950/95 border border-red-500/80 px-4 py-2 text-center shadow-2xl"
+          className="pointer-events-none absolute top-[15dvh] left-1/2 -translate-x-1/2 z-30 bg-red-950/90 border border-red-500/80 px-3.5 py-1.5 text-center shadow-2xl"
         >
-          <p className="font-display text-sm sm:text-base tracking-wider text-red-100 uppercase">
+          <p className="font-display text-[clamp(11px,1.7vw,14px)] tracking-wider text-red-100 uppercase whitespace-nowrap">
             Flaş Mazgalda İşe Yaramaz · Yorganı Çek!
           </p>
         </div>
@@ -269,7 +313,7 @@ export function BedViewport({
       {isUnderBlanket && (
         <div
           data-testid="blanket-overlay"
-          className="pointer-events-none absolute inset-0 z-30 blanket-weave flex flex-col items-center justify-center px-6"
+          className="pointer-events-none absolute inset-0 z-25 blanket-weave flex flex-col items-center justify-center px-6"
         >
           <div
             className="absolute inset-0 animate-heartbeat"
@@ -281,10 +325,10 @@ export function BedViewport({
             }}
           />
           <div className="relative z-10 text-center max-w-sm">
-            <p className="font-display text-lg sm:text-2xl tracking-[0.18em] text-slate-200 uppercase">
+            <p className="font-display text-[clamp(16px,2.8vw,24px)] tracking-[0.18em] text-slate-200 uppercase">
               Yorganın Altındasın
             </p>
-            <p className="mt-1.5 text-xs sm:text-sm text-slate-400">
+            <p className="mt-1 text-[clamp(11px,1.5vw,14px)] text-slate-400">
               {afsin.location === 'VENT_INSIDE'
                 ? 'Sesini çıkarma... Ayak seslerinin uzaklaşmasını bekle.'
                 : 'Nefesini tutuyorsun. Çıkmak için Yorganı Çek tuşunu bırak.'}
@@ -293,16 +337,16 @@ export function BedViewport({
         </div>
       )}
 
-      {/* EDGE PAN BUTTONS (Large Thumb Targets for Landscape Mobile) */}
+      {/* SIDE EDGE PAN BUTTONS (Compact, Semi-Transparent, Never Blocking Center) */}
       {!camerasOpen && !isUnderBlanket && bedAngle === 'ayak_ucu' && (
         <button
           type="button"
           onClick={() => onChangeAngle('sag_yan')}
           aria-label="Sağ Yan Açısına Bak"
-          className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 z-30 min-w-[54px] sm:min-w-[68px] min-h-[96px] sm:min-h-[120px] px-2.5 flex flex-col items-center justify-center gap-1 bg-[#080c14]/78 hover:bg-slate-800/90 border border-slate-600/70 text-slate-100 active:scale-95 transition-all cursor-pointer"
+          className="absolute right-2 top-1/2 -translate-y-1/2 z-30 w-[clamp(44px,6vw,58px)] h-[clamp(74px,22dvh,104px)] px-1 flex flex-col items-center justify-center gap-0.5 bg-black/55 hover:bg-black/75 border border-white/20 text-slate-100 active:scale-95 transition-all cursor-pointer"
         >
-          <ChevronRight className="w-7 h-7" aria-hidden="true" />
-          <span className="font-display text-xs tracking-[0.14em] uppercase">
+          <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+          <span className="font-display text-[clamp(9px,1.2vw,11px)] tracking-[0.12em] uppercase leading-tight text-center">
             Sağ Yan
           </span>
         </button>
@@ -313,95 +357,94 @@ export function BedViewport({
           type="button"
           onClick={() => onChangeAngle('ayak_ucu')}
           aria-label="Ayak Ucu Açısına Bak"
-          className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 z-30 min-w-[54px] sm:min-w-[68px] min-h-[96px] sm:min-h-[120px] px-2.5 flex flex-col items-center justify-center gap-1 bg-[#080c14]/78 hover:bg-slate-800/90 border border-slate-600/70 text-slate-100 active:scale-95 transition-all cursor-pointer"
+          className="absolute left-2 top-1/2 -translate-y-1/2 z-30 w-[clamp(44px,6vw,58px)] h-[clamp(74px,22dvh,104px)] px-1 flex flex-col items-center justify-center gap-0.5 bg-black/55 hover:bg-black/75 border border-white/20 text-slate-100 active:scale-95 transition-all cursor-pointer"
         >
-          <ChevronLeft className="w-7 h-7" aria-hidden="true" />
-          <span className="font-display text-xs tracking-[0.14em] uppercase">
+          <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" aria-hidden="true" />
+          <span className="font-display text-[clamp(9px,1.2vw,11px)] tracking-[0.12em] uppercase leading-tight text-center">
             Ayak Ucu
           </span>
         </button>
       )}
 
-      {/* BOTTOM ERGONOMIC THUMB ACTION DOCK */}
+      {/* BOTTOM EDGE COMPACT SEMI-TRANSPARENT CONTROL STRIP */}
       {!camerasOpen && (
-      <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-30 px-3 sm:px-6 pb-3 sm:pb-4">
-        <div className="max-w-3xl mx-auto flex items-end justify-between gap-2.5 sm:gap-4">
-          {/* LEFT: YORGANI ÇEK (Hold Button) */}
-          <button
-            type="button"
-            data-testid="btn-blanket"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              onBlanketChange(true);
-            }}
-            onPointerUp={(e) => {
-              e.preventDefault();
-              onBlanketChange(false);
-            }}
-            onPointerCancel={() => onBlanketChange(false)}
-            onLostPointerCapture={() => onBlanketChange(false)}
-            aria-label="Yorganı Çek (Basılı Tut)"
-            aria-pressed={isUnderBlanket}
-            className={`pointer-events-auto min-h-[54px] sm:min-h-[58px] px-3.5 sm:px-5 flex items-center justify-center gap-2 border font-display text-sm sm:text-base tracking-[0.12em] uppercase transition-all whitespace-nowrap cursor-pointer select-none ${
-              isUnderBlanket
-                ? 'bg-sky-900/95 border-sky-300 text-white scale-[0.98]'
-                : 'bg-[#080d16]/90 border-slate-600/80 text-slate-100 hover:border-sky-400/70'
-            }`}
-          >
-            <EyeOff className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" aria-hidden="true" />
-            <span>{isUnderBlanket ? 'Basılı Tutuluyor' : 'Yorganı Çek'}</span>
-          </button>
+        <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-30 px-2.5 sm:px-5 pb-2 sm:pb-3">
+          <div className="max-w-2xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
+            {/* LEFT: YORGANI ÇEK (Hold Button) */}
+            <button
+              type="button"
+              data-testid="btn-blanket"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                onBlanketChange(true);
+              }}
+              onPointerUp={(e) => {
+                e.preventDefault();
+                onBlanketChange(false);
+              }}
+              onPointerCancel={() => onBlanketChange(false)}
+              onLostPointerCapture={() => onBlanketChange(false)}
+              aria-label="Yorganı Çek (Basılı Tut)"
+              aria-pressed={isUnderBlanket}
+              className={`pointer-events-auto h-[clamp(36px,9.5dvh,46px)] px-3 sm:px-4 flex items-center justify-center gap-1.5 border font-display text-[clamp(11px,1.6vw,14px)] tracking-[0.11em] uppercase transition-all whitespace-nowrap cursor-pointer select-none ${
+                isUnderBlanket
+                  ? 'bg-sky-900/85 border-sky-300 text-white scale-[0.98]'
+                  : 'bg-black/55 border-white/25 text-slate-100 hover:bg-black/75 hover:border-sky-400/70'
+              }`}
+            >
+              <EyeOff className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+              <span>{isUnderBlanket ? 'Basılı Tutuluyor' : 'Yorganı Çek'}</span>
+            </button>
 
-          {/* CENTER: KAMERALAR Toggle */}
-          <button
-            type="button"
-            data-testid="btn-cameras"
-            disabled={camerasDisabled}
-            onClick={onOpenCameras}
-            aria-label={battery <= 0 ? 'Kameralar Şarj Bitti' : 'Kameraları Aç'}
-            className={`pointer-events-auto flex-1 max-w-[260px] min-h-[54px] sm:min-h-[58px] px-4 flex items-center justify-center gap-2 border font-display text-sm sm:text-base tracking-[0.14em] uppercase transition-all whitespace-nowrap ${
-              camerasDisabled
-                ? 'bg-[#090b10]/70 border-slate-800 text-slate-500 cursor-not-allowed'
-                : 'bg-[#0b121c]/92 border-slate-500/80 text-slate-100 hover:bg-slate-800/95 active:scale-[0.98] cursor-pointer'
-            }`}
-          >
-            <Monitor className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" aria-hidden="true" />
-            <span>{battery <= 0 ? 'Şarj Bitti' : 'Kameralar'}</span>
-          </button>
+            {/* CENTER: KAMERALAR Toggle */}
+            <button
+              type="button"
+              data-testid="btn-cameras"
+              disabled={camerasDisabled}
+              onClick={onOpenCameras}
+              aria-label={battery <= 0 ? 'Kameralar Şarj Bitti' : 'Kameraları Aç'}
+              className={`pointer-events-auto flex-1 max-w-[210px] h-[clamp(36px,9.5dvh,46px)] px-3 flex items-center justify-center gap-1.5 border font-display text-[clamp(11px,1.6vw,14px)] tracking-[0.13em] uppercase transition-all whitespace-nowrap ${
+                camerasDisabled
+                  ? 'bg-black/45 border-white/10 text-slate-500 cursor-not-allowed'
+                  : 'bg-black/55 border-white/30 text-slate-100 hover:bg-black/75 active:scale-[0.98] cursor-pointer'
+              }`}
+            >
+              <Monitor className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+              <span>{battery <= 0 ? 'Şarj Bitti' : 'Kameralar'}</span>
+            </button>
 
-          {/* RIGHT: FLAŞ (0 Battery Cost, 2.5s Cooldown) */}
-          <button
-            type="button"
-            data-testid="btn-flash"
-            disabled={!flashReady || isUnderBlanket}
-            onClick={onTriggerFlash}
-            aria-label={
-              flashReady
-                ? 'Flaş Patlat'
-                : `Flaş doluyor ${flashCooldown.toFixed(1)} saniye`
-            }
-            className={`pointer-events-auto relative overflow-hidden min-w-[110px] sm:min-w-[136px] min-h-[54px] sm:min-h-[58px] px-4 sm:px-5 flex items-center justify-center gap-2 border font-display text-sm sm:text-base tracking-[0.14em] uppercase transition-all whitespace-nowrap ${
-              flashReady && !isUnderBlanket
-                ? 'bg-amber-500/92 hover:bg-amber-400 border-amber-200 text-slate-950 font-bold active:scale-95 cursor-pointer shadow-lg'
-                : 'bg-[#0a0e16]/90 border-slate-700 text-slate-400 cursor-not-allowed'
-            }`}
-          >
-            {/* Cooldown refill progress bar */}
-            {!flashReady && (
-              <span
-                aria-hidden="true"
-                className="absolute inset-y-0 left-0 bg-amber-500/25 transition-[width] duration-75"
-                style={{ width: `${(1 - flashCooldownRatio) * 100}%` }}
-              />
-            )}
-            <Zap className="relative z-10 w-4 h-4 sm:w-5 sm:h-5 shrink-0" aria-hidden="true" />
-            <span className="relative z-10 font-mono-tech">
-              {flashReady ? 'FLAŞ' : `${flashCooldown.toFixed(1)}s`}
-            </span>
-          </button>
+            {/* RIGHT: FLAŞ (0 Battery Cost, 2.5s Cooldown) */}
+            <button
+              type="button"
+              data-testid="btn-flash"
+              disabled={!flashReady || isUnderBlanket}
+              onClick={onTriggerFlash}
+              aria-label={
+                flashReady
+                  ? 'Flaş Patlat'
+                  : `Flaş doluyor ${flashCooldown.toFixed(1)} saniye`
+              }
+              className={`pointer-events-auto relative overflow-hidden min-w-[clamp(86px,13vw,122px)] h-[clamp(36px,9.5dvh,46px)] px-3 sm:px-4 flex items-center justify-center gap-1.5 border font-display text-[clamp(11px,1.6vw,14px)] tracking-[0.13em] uppercase transition-all whitespace-nowrap ${
+                flashReady && !isUnderBlanket
+                  ? 'bg-amber-500/80 hover:bg-amber-400/90 border-amber-200/90 text-slate-950 font-bold active:scale-95 cursor-pointer'
+                  : 'bg-black/55 border-white/20 text-slate-400 cursor-not-allowed'
+              }`}
+            >
+              {!flashReady && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 bg-amber-500/30 transition-[width] duration-75"
+                  style={{ width: `${(1 - flashCooldownRatio) * 100}%` }}
+                />
+              )}
+              <Zap className="relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+              <span className="relative z-10 font-mono-tech">
+                {flashReady ? 'FLAŞ' : `${flashCooldown.toFixed(1)}s`}
+              </span>
+            </button>
+          </div>
         </div>
-      </div>
       )}
     </div>
   );

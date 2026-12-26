@@ -84,16 +84,22 @@ export default function App() {
     }
   }, [game.phase, game.difficulty, game.elapsedSeconds]);
 
-  // Detect narrow portrait mobile to offer non-blocking landscape suggestion
+  // Detect portrait screens (height > width) to prompt landscape rotation
   useEffect(() => {
     const checkOrientation = () => {
-      const portrait =
-        window.innerWidth < 640 && window.innerHeight > window.innerWidth;
+      const portrait = window.innerHeight > window.innerWidth;
       setIsPortraitMobile(portrait);
+      if (!portrait) {
+        setDismissPortraitHint(false);
+      }
     };
     checkOrientation();
     window.addEventListener('resize', checkOrientation);
-    return () => window.removeEventListener('resize', checkOrientation);
+    window.addEventListener('orientationchange', checkOrientation);
+    return () => {
+      window.removeEventListener('resize', checkOrientation);
+      window.removeEventListener('orientationchange', checkOrientation);
+    };
   }, []);
 
   // Track fullscreen changes
@@ -350,22 +356,53 @@ export default function App() {
     handleSelectCamera,
   ]);
 
+  const portraitOverlay =
+    isPortraitMobile && !dismissPortraitHint ? (
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-label="Yatay Ekran Uyarısı"
+        data-testid="portrait-warning"
+        className="fixed inset-0 z-[70] bg-[#04060a]/96 flex flex-col items-center justify-center px-6 text-center"
+      >
+        <div className="w-14 h-14 mb-4 flex items-center justify-center border border-amber-400/50 bg-amber-500/10 text-amber-300">
+          <RotateCw className="w-7 h-7" aria-hidden="true" />
+        </div>
+        <h2 className="font-display text-2xl tracking-[0.12em] text-white uppercase">
+          Lütfen telefonu yatay çevirin
+        </h2>
+        <p className="mt-2 max-w-xs text-sm text-slate-400 leading-relaxed">
+          Five Nights At DBFL yatay (landscape) tam ekran oynanış için tasarlanmıştır.
+        </p>
+        <button
+          type="button"
+          onClick={() => setDismissPortraitHint(true)}
+          className="mt-5 px-4 py-2 text-xs text-slate-400 hover:text-slate-200 border border-slate-700/70 bg-black/50 cursor-pointer"
+        >
+          Yine de devam et
+        </button>
+      </div>
+    ) : null;
+
   if (game.phase === 'title') {
     return (
-      <TitleScreen
-        difficulty={game.difficulty}
-        stats={stats}
-        muted={muted}
-        onSelectDifficulty={handleSelectDifficulty}
-        onStart={() => startNight()}
-        onToggleMute={handleToggleMute}
-        onToggleFullscreen={handleToggleFullscreen}
-      />
+      <>
+        <TitleScreen
+          difficulty={game.difficulty}
+          stats={stats}
+          muted={muted}
+          onSelectDifficulty={handleSelectDifficulty}
+          onStart={() => startNight()}
+          onToggleMute={handleToggleMute}
+          onToggleFullscreen={handleToggleFullscreen}
+        />
+        {portraitOverlay}
+      </>
     );
   }
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-[#04060a]">
+    <div className="relative w-screen h-dvh overflow-hidden bg-[#04060a]">
       {/* Active Bed Mode Viewport */}
       <BedViewport
         bedAngle={game.bedAngle}
@@ -411,22 +448,8 @@ export default function App() {
         />
       )}
 
-      {/* Non-blocking Landscape Suggestion on Narrow Portrait Phones */}
-      {isPortraitMobile && !dismissPortraitHint && game.phase === 'playing' && (
-        <div className="fixed top-20 inset-x-3 z-45 bg-[#080d16]/95 border border-amber-500/60 px-3 py-2 flex items-center justify-between gap-2 text-xs text-slate-200 shadow-lg">
-          <div className="flex items-center gap-2">
-            <RotateCw className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-            <span>En iyi deneyim için telefonu yatay çevir.</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setDismissPortraitHint(true)}
-            className="px-2 py-1 text-amber-300 font-semibold whitespace-nowrap cursor-pointer"
-          >
-            Tamam
-          </button>
-        </div>
-      )}
+      {/* Portrait Orientation Guard */}
+      {portraitOverlay}
 
       {/* Jumpscare Fullscreen Sequence */}
       {game.phase === 'jumpscare' && <JumpscareOverlay />}

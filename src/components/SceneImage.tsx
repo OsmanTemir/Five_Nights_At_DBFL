@@ -117,17 +117,17 @@ function RoomFallback({
             <polygon points="1280,0 1030,150 1030,575 1280,720" fill="#111a28" stroke="#1e2d42" strokeWidth="2" />
             {/* Back Dorm Wall */}
             <rect x="250" y="150" width="780" height="425" fill="#141e2e" stroke="#25354d" strokeWidth="2" />
-            {/* Door Frame & Dark Hallway Crack */}
-            <rect x="330" y="198" width="225" height="377" fill="url(#hallCrack)" stroke="#2f3f57" strokeWidth="3" />
-            {/* Iconic Yellow Dormitory Door Slightly Ajar */}
-            <polygon points="354,202 552,216 552,568 354,574" fill="url(#yellowDoor)" stroke="#cca343" strokeWidth="2.5" />
-            <rect x="380" y="236" width="142" height="145" fill="none" stroke="#6c5116" strokeWidth="2" opacity="0.65" />
-            <circle cx="378" cy="398" r="8" fill="#e5c872" stroke="#4d390e" strokeWidth="2" />
+            {/* Door Frame & Dark Hallway Crack aligned with left:30%, top:33%, width:24%, height:28% */}
+            <rect x="384" y="236" width="308" height="206" fill="url(#hallCrack)" stroke="#2f3f57" strokeWidth="3" />
+            {/* Iconic Yellow Dormitory Door Slightly Ajar (opening from right edge) */}
+            <polygon points="388,240 658,248 658,438 388,442" fill="url(#yellowDoor)" stroke="#cca343" strokeWidth="2.5" />
+            <rect x="418" y="264" width="202" height="118" fill="none" stroke="#6c5116" strokeWidth="2" opacity="0.65" />
+            <circle cx="634" cy="350" r="7" fill="#e5c872" stroke="#4d390e" strokeWidth="2" />
             {/* Metal Dorm Lockers on Right */}
-            <rect x="720" y="205" width="250" height="370" fill="#101824" stroke="#2b3b52" strokeWidth="2.5" />
-            <line x1="845" y1="205" x2="845" y2="575" stroke="#2b3b52" strokeWidth="2" />
-            <rect x="748" y="232" width="68" height="10" fill="#060910" />
-            <rect x="873" y="232" width="68" height="10" fill="#060910" />
+            <rect x="750" y="205" width="235" height="370" fill="#101824" stroke="#2b3b52" strokeWidth="2.5" />
+            <line x1="867" y1="205" x2="867" y2="575" stroke="#2b3b52" strokeWidth="2" />
+            <rect x="774" y="232" width="66" height="10" fill="#060910" />
+            <rect x="892" y="232" width="66" height="10" fill="#060910" />
             {/* Bunk Footboard Metal Rail */}
             <rect x="0" y="542" width="1280" height="24" fill="#111926" stroke="#2f4059" strokeWidth="2" />
             <rect x="120" y="566" width="20" height="154" fill="#0d1420" stroke="#25354b" strokeWidth="1.5" />
