@@ -61,8 +61,12 @@ export interface RecoilEffect {
   duration: number;
 }
 
+export type CafeteriaSpotIndex = 0 | 1 | 2 | 3;
+
 export interface AfsinState {
   location: AfsinLocation;
+  /** Randomly chosen fixed architectural spot in CAM 1 (Yemekhane) */
+  cafeteriaSpotIndex: CafeteriaSpotIndex;
   /** Time spent in current state (seconds) */
   stateTime: number;
   /** Duration until next transition or attack completion (seconds) */

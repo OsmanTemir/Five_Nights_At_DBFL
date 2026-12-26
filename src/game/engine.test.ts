@@ -12,6 +12,7 @@ import {
   triggerFlash,
 } from './engine';
 import {
+  CAFETERIA_SPOTS,
   CAMERAS,
   CAM_STATIC_DURATION_SECONDS,
   DIFFICULTY_CONFIGS,
@@ -45,6 +46,44 @@ test('exactly 3 cameras exist (CAM1 Yemekhane, CAM2 Koridor, CAM3 Oda & Tavan Ma
     CAMERAS.map((c) => c.id),
     ['CAM1', 'CAM2', 'CAM3']
   );
+});
+
+test('CAM 1 picks randomly among 4 safe spots per match and on return without shifting while watching', () => {
+  assert.equal(CAFETERIA_SPOTS.length, 4);
+  const picks = [0.05, 0.3, 0.6, 0.9].map(
+    (r) => createInitialState('normal', 'playing', () => r).afsin.cafeteriaSpotIndex
+  );
+  assert.deepEqual(picks, [0, 1, 2, 3]);
+
+  // Never shifts spot while cameras are open and watching CAM 1
+  const watching = toggleCameras(
+    createInitialState('normal', 'playing', () => 0.3),
+    true
+  ).state;
+  assert.equal(watching.afsin.cafeteriaSpotIndex, 1);
+  const afterWatching = advance(watching, 2.0, () => 0.9).state;
+  assert.equal(afterWatching.afsin.location, 'CAFETERIA');
+  assert.equal(afterWatching.afsin.cafeteriaSpotIndex, 1);
+
+  // Re-rolls spot when repelled back to CAFETERIA while cameras are closed
+  const rightThreat = {
+    ...createInitialState('normal', 'playing', () => 0.05),
+    bedAngle: 'sag_yan' as const,
+    afsin: {
+      ...createInitialState('normal', 'playing', () => 0.05).afsin,
+      location: 'RIGHT_ATTACK' as const,
+      cafeteriaSpotIndex: 0 as const,
+    },
+  };
+  let call = 0;
+  const seqRng = () => {
+    call += 1;
+    // call 1: returnToCorridor check (>= 0.35 => CAFETERIA), call 2: duration, call 3: cafeteriaSpotIndex (0.8 => spot 3)
+    return call === 1 ? 0.8 : call === 2 ? 0.5 : 0.8;
+  };
+  const repelled = triggerFlash(rightThreat, seqRng);
+  assert.equal(repelled.state.afsin.location, 'CAFETERIA');
+  assert.equal(repelled.state.afsin.cafeteriaSpotIndex, 3);
 });
 
 test('formatNightTime maps 0..180s cleanly across 00:00..06:00', () => {

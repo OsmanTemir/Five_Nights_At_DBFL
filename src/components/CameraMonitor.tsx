@@ -1,5 +1,10 @@
 import { AlertTriangle, ChevronDown, Radio } from 'lucide-react';
-import { ASSETS, CAMERAS, CAM_STATIC_DURATION_SECONDS } from '../game/config';
+import {
+  ASSETS,
+  CAFETERIA_SPOTS,
+  CAMERAS,
+  CAM_STATIC_DURATION_SECONDS,
+} from '../game/config';
 import type { AfsinState, CameraId } from '../game/types';
 import { SceneImage, type FallbackKind } from './SceneImage';
 
@@ -25,6 +30,8 @@ export function CameraMonitor({
   onCloseCameras,
 }: CameraMonitorProps) {
   const currentCam = CAMERAS.find((c) => c.id === activeCamera) ?? CAMERAS[0];
+  const cafeSpot =
+    CAFETERIA_SPOTS[afsin.cafeteriaSpotIndex] ?? CAFETERIA_SPOTS[0];
 
   const isCam1Afsin = activeCamera === 'CAM1' && afsin.location === 'CAFETERIA';
   const isCam2Peek = activeCamera === 'CAM2' && afsin.location === 'CORRIDOR_PEEK';
@@ -59,38 +66,40 @@ export function CameraMonitor({
           photoFilterClass="horror-cam-grade"
         />
 
-        {/* CAM 1 (YEMEKHANE): fixed center-back floor gap (bottom: 6%, left: 48%, height: 36%, translateX(-50%)) */}
+        {/* CAM 1 (YEMEKHANE): 1 of 4 random fixed spots (below HUD/mini-map/close button z-index) */}
         {isCam1Afsin && (
           <div
             data-testid="cam-afsin-cam1"
-            className="pointer-events-none absolute overflow-hidden flex items-end justify-center"
+            data-spot-index={cafeSpot.id}
+            className="pointer-events-none absolute z-10 overflow-hidden flex items-end justify-center"
             style={{
-              bottom: '6%',
-              left: '48%',
-              height: '36%',
+              left: cafeSpot.left,
+              top: cafeSpot.top,
+              bottom: cafeSpot.bottom,
+              height: cafeSpot.height,
               transform: 'translateX(-50%)',
             }}
           >
             <SceneImage
               src={ASSETS.afsinYemekhane}
-              alt="Yemekhanede arka zeminde duran Afşin"
+              alt={`Yemekhanede ${cafeSpot.label} noktasında duran Afşin`}
               fallback="afsin_yemekhane"
               className="h-full w-auto max-w-none object-contain object-bottom animate-afsin-breathe"
-              photoFilterClass="afsin-cam-shadow"
+              photoFilterClass={cafeSpot.filterClass}
             />
           </div>
         )}
 
-        {/* CAM 2 PHASE 1 (İLERİDE SAĞA DÖNEN BOŞLUK): exact mask box aligned to far corner beside radiator */}
+        {/* CAM 2 PHASE 1 (SAĞ BOŞLUK KÖŞESİ): locked cleanly left of white wall (right: 46.8%, top: 23%, width: 10%, height: 22%) */}
         {isCam2Peek && (
           <div
             data-testid="cam-afsin-cam2-peek"
-            className="pointer-events-none absolute overflow-hidden"
+            className="pointer-events-none absolute z-10 overflow-hidden"
             style={{
-              right: '45.2%',
-              top: '22%',
-              height: '26%',
-              width: '12%',
+              right: '46.8%',
+              top: '23%',
+              height: '22%',
+              width: '10%',
             }}
           >
             <div
@@ -104,7 +113,7 @@ export function CameraMonitor({
                 src={ASSETS.afsinKoridorSag}
                 alt="Koridorun ilerisindeki sağ karanlık geçitten kafasını uzatan Afşin"
                 fallback="afsin_koridor_sag"
-                className="absolute right-[-12%] top-0 h-full w-auto max-w-none animate-afsin-breathe afsin-corridor-peek-mask"
+                className="absolute right-[-14%] top-0 h-full w-auto max-w-none animate-afsin-breathe afsin-corridor-peek-mask"
                 photoFilterClass="afsin-corridor-dim"
               />
             </div>

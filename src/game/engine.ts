@@ -12,6 +12,7 @@ import type {
   AttackRoute,
   AudioEvent,
   BedAngle,
+  CafeteriaSpotIndex,
   CameraId,
   DeathReason,
   Difficulty,
@@ -23,6 +24,14 @@ export type RngFn = () => number;
 
 function randRange(min: number, max: number, rng: RngFn): number {
   return min + (max - min) * rng();
+}
+
+export function pickCafeteriaSpotIndex(rng: RngFn = Math.random): CafeteriaSpotIndex {
+  const idx = Math.floor(rng() * 4);
+  if (idx <= 0) return 0;
+  if (idx === 1) return 1;
+  if (idx === 2) return 2;
+  return 3;
 }
 
 /**
@@ -61,7 +70,8 @@ export function formatNightTime(elapsedSeconds: number): string {
 
 export function createInitialState(
   difficulty: Difficulty = 'normal',
-  phase: GameState['phase'] = 'title'
+  phase: GameState['phase'] = 'title',
+  rng: RngFn = Math.random
 ): GameState {
   const cfg = DIFFICULTY_CONFIGS[difficulty];
   return {
@@ -85,6 +95,7 @@ export function createInitialState(
     repelCount: 0,
     afsin: {
       location: 'CAFETERIA',
+      cafeteriaSpotIndex: pickCafeteriaSpotIndex(rng),
       stateTime: 0,
       stateDuration: cfg.openingGraceSeconds,
       approachProgress: 0.2,
@@ -261,6 +272,10 @@ export function triggerFlash(
       afsin: {
         ...state.afsin,
         location: nextLoc,
+        cafeteriaSpotIndex:
+          nextLoc === 'CAFETERIA' && !state.camerasOpen
+            ? pickCafeteriaSpotIndex(rng)
+            : state.afsin.cafeteriaSpotIndex,
         stateTime: 0,
         stateDuration: nextDuration,
         approachProgress: 0.15,
@@ -597,6 +612,9 @@ export function stepGame(
           events.push({ type: 'afsin_depart' });
           state.repelCount += 1;
           afsin.location = 'CAFETERIA';
+          if (!state.camerasOpen) {
+            afsin.cafeteriaSpotIndex = pickCafeteriaSpotIndex(rng);
+          }
           afsin.stateTime = 0;
           afsin.stateDuration =
             randRange(cfg.cafeteriaMin, cfg.cafeteriaMax, rng) * tensionScale;

@@ -65,20 +65,38 @@
   filter: brightness(0.68) contrast(1.34) saturate(0.45) drop-shadow(0 10px 24px rgba(0, 0, 0, 0.9));
 }
 
+/* CAM 1 (Yemekhane) 4 fixed architectural spot light-matching filters */
+.afsin-cafe-spot-0 {
+  filter: brightness(0.65) contrast(1.15);
+}
+
+.afsin-cafe-spot-1,
+.afsin-cafe-spot-2 {
+  filter: brightness(0.55) contrast(1.15);
+}
+
+.afsin-cafe-spot-3 {
+  filter: brightness(0.5) contrast(1.15);
+}
+
 /* CAM 2 distant corner darkness match & soft bottom edge blend */
 .afsin-corridor-dim {
-  filter: brightness(0.55) contrast(1.18);
+  filter: brightness(0.52) contrast(1.18);
 }
 
 .afsin-corridor-peek-mask {
-  mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, black 72%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 75%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 75%, transparent 100%);
 }
 
-/* Upper bunk rail soft top-edge mask for upside-down hanging */
-.afsin-vent-hang-mask {
-  mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 100%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 100%);
+/* Upper bunk hanging crisp lighting (no ghostly top transparency mask) */
+.afsin-vent-hang-grade {
+  filter: brightness(0.68) contrast(1.15);
+  transition: filter 90ms ease-out;
+}
+
+.afsin-vent-hang-shadow {
+  box-shadow: inset 0 12px 14px -6px rgba(0, 0, 0, 0.85);
 }
 
 /* Scanlines & CRT Static Overlay */

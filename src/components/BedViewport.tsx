@@ -66,8 +66,8 @@ export function BedViewport({
   const rightSlideX = 62 - rightProgress * 54;
   const rightLeanDeg = -3 - rightProgress * 7;
 
-  // ÜST RANZA DIŞINDAN BAŞ AŞAĞI SARKMA: Drops from translateY(-100%) to translateY(-28%)
-  const ventDropY = -100 + afsin.approachProgress * 72;
+  // ÜST RANZA DIŞINDAN BAŞ AŞAĞI SARKMA: Drops from translateY(-100%) to translateY(-40%)
+  const ventDropY = -100 + afsin.approachProgress * 60;
 
   return (
     <div
@@ -148,17 +148,17 @@ export function BedViewport({
             )}
           </div>
 
-          {/* Üst Ranza Dış Yatay Demiri Hizası (top: 25.5%, left: 45%) — Baş Aşağı Sarkan Afşin */}
+          {/* Üst Ranza Siyah Dış Demiri Hizası (top: 26.5%, left: 44%, width: 16%, height: 32%) — Baş Aşağı Sarkan Afşin */}
           {showVentHanging && (
             <div
               data-testid="afsin-vent-hanging-ayak"
-              className="pointer-events-none absolute z-10 overflow-hidden afsin-vent-hang-mask"
+              className="pointer-events-none absolute z-10 overflow-hidden afsin-vent-hang-shadow"
               style={{
-                top: '25.5%',
-                left: '45%',
+                top: '26.5%',
+                left: '44%',
                 transform: 'translateX(-50%)',
-                width: '22%',
-                height: '38%',
+                width: '16%',
+                height: '32%',
               }}
             >
               <div
@@ -173,15 +173,19 @@ export function BedViewport({
                     src={ASSETS.afsinYukari}
                     alt="Üst ranzanın dışından baş aşağı sarkan Afşin"
                     fallback="afsin_yukari"
-                    className="block w-full h-auto opacity-95"
+                    className="block w-full h-auto"
                     photoFilterClass={
                       isFlashed && bedAngle === 'ayak_ucu'
                         ? 'afsin-env-flashed'
-                        : 'afsin-env-shadow'
+                        : 'afsin-vent-hang-grade'
                     }
                   />
                 </div>
               </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-10 afsin-vent-hang-shadow"
+              />
             </div>
           )}
         </section>
@@ -253,13 +257,13 @@ export function BedViewport({
           {showVentHanging && (
             <div
               data-testid="afsin-vent-hanging-sag"
-              className="pointer-events-none absolute z-10 overflow-hidden afsin-vent-hang-mask"
+              className="pointer-events-none absolute z-10 overflow-hidden afsin-vent-hang-shadow"
               style={{
                 top: '14%',
                 left: '55%',
                 transform: 'translateX(-50%)',
-                width: '22%',
-                height: '38%',
+                width: '16%',
+                height: '32%',
               }}
             >
               <div
@@ -274,15 +278,19 @@ export function BedViewport({
                     src={ASSETS.afsinYukari}
                     alt="Üst ranzanın dışından baş aşağı sarkan Afşin"
                     fallback="afsin_yukari"
-                    className="block w-full h-auto opacity-95"
+                    className="block w-full h-auto"
                     photoFilterClass={
                       isFlashed && bedAngle === 'sag_yan'
                         ? 'afsin-env-flashed'
-                        : 'afsin-env-shadow'
+                        : 'afsin-vent-hang-grade'
                     }
                   />
                 </div>
               </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 z-10 afsin-vent-hang-shadow"
+              />
             </div>
           )}
         </section>

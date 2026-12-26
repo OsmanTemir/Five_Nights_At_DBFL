@@ -54,6 +54,56 @@ export const CAMERAS: CameraMeta[] = [
   },
 ];
 
+export interface CafeteriaSpotConfig {
+  id: number;
+  label: string;
+  left: string;
+  top: string;
+  bottom: string;
+  height: string;
+  filterClass: string;
+}
+
+/** 4 safe architectural spots in CAM 1 (Yemekhane) chosen randomly per match / return */
+export const CAFETERIA_SPOTS: readonly CafeteriaSpotConfig[] = [
+  {
+    id: 0,
+    label: 'Ön Kolon Dibi',
+    left: '48%',
+    bottom: '10%',
+    top: 'auto',
+    height: '34%',
+    filterClass: 'afsin-cafe-spot-0',
+  },
+  {
+    id: 1,
+    label: 'Sol Arka Servis Tezgahı Yanı',
+    left: '38%',
+    top: '28%',
+    bottom: 'auto',
+    height: '21%',
+    filterClass: 'afsin-cafe-spot-1',
+  },
+  {
+    id: 2,
+    label: 'Orta-Sağ Masaların Arkası',
+    left: '61%',
+    top: '31%',
+    bottom: 'auto',
+    height: '23%',
+    filterClass: 'afsin-cafe-spot-2',
+  },
+  {
+    id: 3,
+    label: 'Sağ Arka Pencere Altı',
+    left: '77%',
+    top: '29%',
+    bottom: 'auto',
+    height: '22%',
+    filterClass: 'afsin-cafe-spot-3',
+  },
+] as const;
+
 /** Balanced 3-way attack weights: 35% Ayak Ucu, 35% Sağ Yan, 30% Tavan Mazgalı */
 export const ROUTE_WEIGHTS: Record<AttackRoute, number> = {
   door: 0.35,
