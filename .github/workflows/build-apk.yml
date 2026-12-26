@@ -29,7 +29,7 @@ jobs:
           mkdir -p public
           if [ -d "Public" ]; then cp -r Public/* public/ 2>/dev/null || true; fi
           if [ -d "PUBLIC" ]; then cp -r PUBLIC/* public/ 2>/dev/null || true; fi
-          python3 -c '
+          python3 - << 'EOF'
           import os
           tr_map = str.maketrans("ŞşĞğİıÇçÖöÜü ", "ssggiiccoouu_")
           for f in os.listdir("public"):
@@ -42,14 +42,14 @@ jobs:
               if nf != f:
                   os.rename(p, os.path.join("public", nf))
           print("PAKETLENEN RESIMLER:", sorted(os.listdir("public")))
-          '
+          EOF
 
       - name: Paketleri yukle ve oyunu derle
         run: |
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Capacitor ile Android projesi olustur
+      - name: Capacitor ile Android projesi olustur ve yataya kilitle
         run: |
           WEB_DIR="dist"
           if [ ! -d "dist" ] && [ -d "build" ]; then
@@ -61,6 +61,18 @@ jobs:
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
           npx cap add android
           npx cap sync android
+          python3 - << 'EOF'
+          import re
+          p = "android/app/src/main/AndroidManifest.xml"
+          with open(p, "r", encoding="utf-8") as f:
+              txt = f.read()
+          if "android:screenOrientation" in txt:
+              txt = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="sensorLandscape"', txt)
+          else:
+              txt = txt.replace("<activity", '<activity android:screenOrientation="sensorLandscape"', 1)
+          with open(p, "w", encoding="utf-8") as f:
+              f.write(txt)
+          EOF
 
       - name: APK derle
         run: |
